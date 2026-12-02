@@ -33,7 +33,7 @@ namespace BookReader.API.Controllers
             if (tokenResult.IsSuccess)
             {
                 Response.SetTokenCookie(_environment, tokenResult.Data!);
-                tokenResult.Data = "success";
+                //tokenResult.Data = "success";
             }
 
             var statusCode = tokenResult.IsSuccess ?
@@ -49,7 +49,7 @@ namespace BookReader.API.Controllers
             if (tokenResult.IsSuccess)
             {
                 Response.SetTokenCookie(_environment, tokenResult.Data!);
-                tokenResult.Data = "success";
+                //tokenResult.Data = "success";
             }
             var statusCode = tokenResult.IsSuccess ?
                 StatusCodes.Status200OK :

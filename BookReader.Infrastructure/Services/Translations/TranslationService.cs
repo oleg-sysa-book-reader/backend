@@ -2,64 +2,65 @@ using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Business;
 using BookReader.Core.DTOs.Models;
-using BookReader.Core.Entities;
 using BookReader.Core.Extensions;
-using DeepL;
+using BookReader.Core.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using BookReader.Core.Enums;
 
-namespace BookReader.Infrastructure.Services
+namespace BookReader.Infrastructure.Services.Translations
 {
     public class TranslationService : BaseService<TranslationService>, ITranslationService
     {
         private readonly ICacheService _cacheService;
         private readonly ITranslationRepository _translationRespository;
+        private readonly ITranslationProvider _translationProvider;
         public TranslationService(ICacheService cacheService,
             ITranslationRepository translationRespository,
+            ITranslationProvider translationProvider,
             IConfiguration config,
             ILogger<TranslationService> logger,
             IHttpContextAccessor httpContextAccessor) : base(config, logger, httpContextAccessor)
         {
             _cacheService = cacheService;
             _translationRespository = translationRespository;
+            _translationProvider = translationProvider;
         }
-        public async Task<ServiceResult<string>> TranslateAsync(string input, CancellationToken token)
+        public async Task<ServiceResult<string>> TranslateAsync(string input, string sentenceContext, CancellationToken token)
         {
             try
             {
                 var sourceLang = _config["Translation:SourceLang"]!;
                 var targetLang = _config["Translation:TargetLang"]!;
-                var translationKey = input.BuildCacheTranslationKey(sourceLang, targetLang);
+                var translationKey = input.BuildCacheTranslationKey(sourceLang, targetLang, PartsOfSpeech.Unknown);
                 var cachedTranslation = await _cacheService.GetAsync<string>(translationKey);
                 if (!string.IsNullOrEmpty(cachedTranslation))
-                    return new ServiceResult<string>(cachedTranslation, string.Empty);
+                    return ServiceResult<string>.Success(cachedTranslation);
 
-                var translationResult = string.Empty;
                 var translationEntity = await _translationRespository.GetAsync(sourceLang, targetLang, input, token);
                 if (translationEntity == null)
                 {
-                    translationResult = await ExecuteTraslation(input, token);
+                    var res = await _translationProvider.TranslateWordAsync(input, string.Empty, PartsOfSpeech.Unknown, token);
                     translationEntity = new Translation()
                     {
                         SourceLang = sourceLang,
                         TargetLang = targetLang,
                         SourceWord = input,
-                        TranslatedWord = translationResult
+                        TranslatedWord = res,
+                        PartOfSpeech = PartsOfSpeech.Unknown,
+                        CreatedAt = DateTime.UtcNow
                     };
                     await _translationRespository.AddTranslationAsync(translationEntity, token);
                 }
-                else
-                    translationResult = translationEntity.TranslatedWord;
 
-
-                await _cacheService.SetAsync<string>(translationKey, translationResult);
-                return new ServiceResult<string>(translationResult, string.Empty);
+                await _cacheService.SetAsync<string>(translationKey, translationEntity.TranslatedWord);
+                return ServiceResult<string>.Success(translationEntity.TranslatedWord);
             }
             catch (Exception e)
             {
                 _logger.LogError("Cannot translate input string. Error: {message}", e.Message);
-                return new ServiceResult<string>(string.Empty, e.Message);
+                return ServiceResult<string>.Failure(e.Message);
             }
         }
 
@@ -69,76 +70,49 @@ namespace BookReader.Infrastructure.Services
             {
                 var sourceLang = _config["Translation:SourceLang"]!;
                 var targetLang = _config["Translation:TargetLang"]!;
-                var translationResult = await ExecuteBatchTraslation(words, token);
+                var translationsList = await _translationProvider.TranslateBatchAsync(words, token);
                 var newTranslations = new List<Translation>();
-                foreach (var toAdd in translationResult)
+                foreach (var translationPair in translationsList)
                 {
                     var translationEntity = new Translation()
                     {
                         SourceLang = sourceLang,
                         TargetLang = targetLang,
-                        SourceWord = toAdd.Key,
-                        TranslatedWord = toAdd.Value
+                        SourceWord = translationPair.Key,
+                        TranslatedWord = translationPair.Value.Item1,
+                        PartOfSpeech = translationPair.Value.Item2,
+                        CreatedAt = DateTime.UtcNow
                     };
                     newTranslations.Add(translationEntity);
-                    var translationKey = translationEntity.SourceWord.BuildCacheTranslationKey(sourceLang, targetLang);
-                    await _cacheService.SetAsync<string>(translationKey, toAdd.Value);
+                    var translationKey = translationEntity.SourceWord.BuildCacheTranslationKey(sourceLang, targetLang, translationEntity.PartOfSpeech);
+                    await _cacheService.SetAsync<string>(translationKey, translationEntity.TranslatedWord);
                 }
                 if (!newTranslations.IsNullOrEmpty())
                 {
                     await _translationRespository.AddTranslationBatchAsync(newTranslations, token);
                 }
 
-                return new ServiceResult<List<Translation>>(newTranslations, string.Empty);
+                return ServiceResult<List<Translation>>.Success(newTranslations);
             }
             catch (Exception e)
             {
                 _logger.LogError("Cannot translate input string. Error: {message}", e.Message);
-                return new ServiceResult<List<Translation>>(new List<Translation>(), e.Message);
+                return ServiceResult<List<Translation>>.Failure(e.Message);
             }
         }
 
-        public async Task<ServiceResult<string>> TranslateSentenceAsync(int sentenceId, string value, CancellationToken token)
+        public async Task<ServiceResult<string>> TranslateSentenceAsync(string value, CancellationToken token)
         {
             try
             {
-                var result = await ExecuteTraslation(value, token);
-                return new ServiceResult<string>(result, string.Empty);
+                var result = await _translationProvider.TranslateSentenseAsync(value, token);
+                return ServiceResult<string>.Success(result.Item2);
             }
             catch (Exception e)
             {
                 _logger.LogError("Cannot translate input string. Error: {message}", e.Message);
-                return new ServiceResult<string>(string.Empty, e.Message);
+                return ServiceResult<string>.Failure(e.Message);
             }
-        }
-
-        private async Task<string> ExecuteTraslation(string input, CancellationToken token)
-        {
-            var apikey = _config["ApiKeys:DeplKey"]!;
-            var client = new DeepLClient(apikey);
-
-            var translatedText = await client.TranslateTextAsync(
-                input,
-                null,
-                LanguageCode.Ukrainian, cancellationToken: token);
-            return translatedText.Text;
-        }
-
-        private async Task<Dictionary<string, string>> ExecuteBatchTraslation(List<string> inputs, CancellationToken token)
-        {
-            var apikey = _config["ApiKeys:DeplKey"]!;
-            var client = new DeepLClient(apikey);
-
-            var translatedList = await client.TranslateTextAsync(
-                inputs,
-                null,
-                LanguageCode.Ukrainian, cancellationToken: token);
-
-            return inputs.Select((input, index) => new
-            {
-                Original = input,
-                Translation = translatedList[index].Text
-            }).ToDictionary(x => x.Original, x => x.Translation);
         }
     }
 }

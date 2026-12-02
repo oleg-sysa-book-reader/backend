@@ -16,9 +16,9 @@ namespace BookReader.API.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Translate(string value, CancellationToken token)
+        public async Task<IActionResult> Translate(string value, string context, CancellationToken token)
         {
-            var res = await _translationService.TranslateAsync(value, token);
+            var res = await _translationService.TranslateAsync(value, context, token);
             var statusCode = res.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status404NotFound;
@@ -27,9 +27,9 @@ namespace BookReader.API.Controllers
 
         [HttpGet]
         [Route("sentence-translation")]
-        public async Task<IActionResult> TranslateSentence(int sentenceId, string value, CancellationToken token)
+        public async Task<IActionResult> TranslateSentence(string value, CancellationToken token)
         {
-            var res = await _translationService.TranslateSentenceAsync(sentenceId, value, token);
+            var res = await _translationService.TranslateSentenceAsync(value, token);
             var statusCode = res.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status404NotFound;

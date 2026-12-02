@@ -9,6 +9,7 @@ using BookReader.Infrastructure.Persistence.Configurations;
 using BookReader.Infrastructure.Repositories;
 using BookReader.Infrastructure.Services;
 using BookReader.Infrastructure.Services.Messaging;
+using BookReader.Infrastructure.Services.Translations;
 using MassTransit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;

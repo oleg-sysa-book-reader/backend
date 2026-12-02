@@ -42,17 +42,17 @@ namespace BookReader.Core.Business
             {
                 var book = await _bookRepository.GetByIdAsync(bookId, token);
                 if (book == null || book.ParsedFilesPath == null)
-                    return new ServiceResult<BookViewResult>(null, $"Cannot find book. Id:{bookId}");
+                    return ServiceResult<BookViewResult>.Failure($"Cannot find book. Id:{bookId}");
 
                 using var fileStream = await _storageService.GetParsedBookAsync(book.ParsedFilesPath);
                 using var reader = new StreamReader(fileStream);
                 var rawBook = await reader.ReadToEndAsync(token);
                 if (string.IsNullOrEmpty(rawBook))
-                    return new ServiceResult<BookViewResult>(null, $"Cannot get text from file. Book. Id:{bookId}");
+                    return ServiceResult<BookViewResult>.Failure($"Cannot get text from file. Book. Id:{bookId}");
 
                 var bookNode = JsonSerializer.Deserialize<CompositeNode>(rawBook);
                 if (bookNode == null)
-                    return new ServiceResult<BookViewResult>(null, $"Cannot deserialize json from file. Book. Id:{bookId}");
+                    return ServiceResult<BookViewResult>.Failure($"Cannot deserialize json from file. Book. Id:{bookId}");
 
                 var pages = new List<BookPage>();
                 var paragraphs = bookNode.Children.Cast<CompositeNode>().SelectMany(c => c.Children).ToList();
@@ -83,7 +83,7 @@ namespace BookReader.Core.Business
                 CurrentPageNumber = pageNumber
             };
 
-            return new ServiceResult<BookViewResult>(res, null);
+            return ServiceResult<BookViewResult>.Success(res);
         }
 
         private async Task<int> UpdateBookmark(int bookId, int pageNumber, bool useBookmark, CancellationToken token)

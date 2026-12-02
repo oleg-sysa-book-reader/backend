@@ -32,7 +32,7 @@ namespace BookReader.Core.Business
             var exists = await _userRepository.GetAsync(email, token);
 
             if (exists != null)
-                return new ServiceResult<string>(null, "User already exists");
+                return ServiceResult<string>.Failure("User already exists");
 
             var user = new User
             {
@@ -45,24 +45,24 @@ namespace BookReader.Core.Business
             var saved = await _userRepository.GetAsync(user.Email, token);
             if (saved == null)
             {
-                return new ServiceResult<string>(null, "Failed to register new user");
+                return ServiceResult<string>.Failure("Failed to register new user");
             }
             var jwt = GenerateToken(saved);
-            return new ServiceResult<string>(jwt, null);
+            return ServiceResult<string>.Success(jwt);
         }
 
         public async Task<ServiceResult<string>> LoginAsync(string email, string pass, CancellationToken token)
         {
             var user = await _userRepository.GetAsync(email, token);
             if (user == null || user.PasswordHash == null)
-                return new ServiceResult<string>(null, "Invalid credentials");
+                return ServiceResult<string>.Failure("Invalid credentials");
 
             var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, pass);
             if (result == PasswordVerificationResult.Failed)
-                return new ServiceResult<string>(null, "Invalid credentials");
+                return ServiceResult<string>.Failure("Invalid credentials");
 
             var jwt = GenerateToken(user);
-            return new ServiceResult<string>(jwt, null);
+            return ServiceResult<string>.Success(jwt);
         }
 
         public string GenerateToken(User user)
@@ -105,20 +105,20 @@ namespace BookReader.Core.Business
             var existingUser = await _userRepository.GetAsync(user.Email, token);
             if (existingUser == null)
             {
-                return new ServiceResult<string>(null, "Failed to register new user");
+                return ServiceResult<string>.Failure("Failed to register new user");
             }
             var jwt = GenerateToken(existingUser);
-            return new ServiceResult<string>(jwt, null);
+            return ServiceResult<string>.Success(jwt);
         }
 
         public async Task<ServiceResult<string>> LoginExternalAsync(string email, string userIdentifier, CancellationToken token)
         {
             var user = await _userRepository.GetByExternalIdAsync(userIdentifier, token);
             if (user == null || user.ExternalId == null || user.ExternalId != userIdentifier)
-                return new ServiceResult<string>(null, "Invalid credentials");
+                return ServiceResult<string>.Failure("Invalid credentials");
 
             var jwt = GenerateToken(user);
-            return new ServiceResult<string>(jwt, null);
+            return ServiceResult<string>.Success(jwt);
         }
     }
 }

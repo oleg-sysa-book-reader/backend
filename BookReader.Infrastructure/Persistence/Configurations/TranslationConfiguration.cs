@@ -28,9 +28,16 @@ namespace BookReader.Infrastructure.Persistence.Configurations
             builder.Property(x => x.TranslatedWord)
                 .IsRequired();
 
-            builder.HasIndex(x => new { x.SourceLang, x.TargetLang, x.SourceWord })
+            builder.Property(x => x.PartOfSpeech)
+                .IsRequired();
+
+            builder.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            builder.HasIndex(x => new { x.SourceLang, x.TargetLang, x.SourceWord, x.PartOfSpeech })
                 .HasDatabaseName("IX_Translations_Search")
                 .IsUnique();
+
         }
     }
 }

@@ -44,7 +44,7 @@ namespace BookReader.Core.Business
             using var resultStream = new MemoryStream();
             stream.CopyTo(resultStream);
             var result = new LearningWordsExportResult(resultStream.ToArray());
-            return new ServiceResult<LearningWordsExportResult>(result, null);
+            return ServiceResult<LearningWordsExportResult>.Success(result);
         }
 
         public async Task<ServiceResult<bool>> ImportUserLearningWordsAsync(int userId,
@@ -60,7 +60,7 @@ namespace BookReader.Core.Business
                     .ToList();
 
                 if (words.Count == 0)
-                    return new ServiceResult<bool>(false, "Can not parse words for import");
+                    return ServiceResult<bool>.Failure("Can not parse words for import");
 
                 var sourceLang = _config["Translation:SourceLang"]!;
                 var targetLang = _config["Translation:TargetLang"]!;
@@ -97,7 +97,7 @@ namespace BookReader.Core.Business
                         new ExcelImportNotificationEvent(userId, ExcelImportStatus.Success),
                         CorrelationId,
                         token);
-                return new ServiceResult<bool>(true, null);
+                return ServiceResult<bool>.Success(true);
             }
             catch (Exception e)
             {
@@ -107,7 +107,7 @@ namespace BookReader.Core.Business
                      CorrelationId,
                      token);
                 _logger.LogError(e, message, userId);
-                return new ServiceResult<bool>(false, message);
+                return ServiceResult<bool>.Failure(message);
             }
         }
 
@@ -115,13 +115,13 @@ namespace BookReader.Core.Business
         {
             var deleted = await _learningRepository.DeleteWordAsync(userId, learningWordId, token);
             if (!deleted)
-                return new ServiceResult<bool>(false, "Learning word was not found.");
+                return ServiceResult<bool>.Failure("Learning word was not found.");
 
             var updatedVocabulary = await _learningRepository.GetLearningWordsWithValues(userId, token);
             var cacheKey = CacheExtensions.BuildCacheLearningWordsKey(userId);
             await _cacheService.SetAsync(cacheKey, updatedVocabulary);
 
-            return new ServiceResult<bool>(true, null);
+            return ServiceResult<bool>.Success(true);
         }
 
         public async Task<ServiceResult<LearningWordsResult>> GetUserVocabulary(int userId, int pageSize, int pageNumber, CancellationToken token)
@@ -138,7 +138,7 @@ namespace BookReader.Core.Business
             var totalPages = (int)Math.Ceiling((double)(data?.Count ?? 0) / pageSize);
             var totalCount = data?.Count ?? 0;
             var response = new LearningWordsResult(totalPages, totalCount, paginated);
-            return new ServiceResult<LearningWordsResult>(response, null);
+            return ServiceResult<LearningWordsResult>.Success(response);
         }
 
         public async Task<ServiceResult<bool>> LearnWord(int userId, string word, CancellationToken token)
@@ -147,11 +147,11 @@ namespace BookReader.Core.Business
             var targetLang = _config["Translation:TargetLang"]!;
             var translationEntity = await _translationRepository.GetAsync(sourceLang, targetLang, word, token);
             if (translationEntity == null)
-                return new ServiceResult<bool>(false, $"Translation for word '{word}' not found.");
+                return ServiceResult<bool>.Failure($"Translation for word '{word}' not found.");
 
             var savedWords = await _learningRepository.GetLearningWords(userId, token, translationEntity.Id);
             if (!savedWords.IsNullOrEmpty())
-                return new ServiceResult<bool>(false, $"This word already in learning from this user.");
+                return ServiceResult<bool>.Failure($"This word already in learning from this user.");
 
             var learnWord = new LearningWord
             {
@@ -159,7 +159,7 @@ namespace BookReader.Core.Business
                 TranslationId = translationEntity.Id,
             };
             await _learningRepository.AddWordAsync(learnWord, token);
-            return new ServiceResult<bool>(true, null);
+            return ServiceResult<bool>.Success(true);
         }
     }
 }

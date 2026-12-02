@@ -2,13 +2,19 @@ namespace BookReader.Core.DTOs.Models
 {
     public class ServiceResult<T>
     {
-        public ServiceResult(T data, string? error)
+        public T? Data { get; }
+        public string? Error { get; }
+        private ServiceResult(T? data, string? error)
         {
             Data = data;
             Error = error;
         }
-        public T Data { get; set; }
-        public string? Error { get; set; }
+     
         public bool IsSuccess => string.IsNullOrEmpty(Error);
+        public bool IsFailure => !IsSuccess;
+        public static ServiceResult<T> Success(T value) => new(value, null);
+
+        public static ServiceResult<T> Failure(string error) => new(default, error);
+
     }
 }

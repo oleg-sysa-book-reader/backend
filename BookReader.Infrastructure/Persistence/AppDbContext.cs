@@ -19,8 +19,9 @@ namespace BookReader.Infrastructure.Persistence
         public DbSet<Translation> Translations => Set<Translation>();
         public DbSet<User> Users => Set<User>();
         public DbSet<Role> Roles => Set<Role>();
-        public DbSet<OutboxMessage> OutboxMessages { get; set; }
-        public DbSet<LearningWord> LearningWords { get; set; }
-
+        public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+        public DbSet<LearningWord> LearningWords => Set<LearningWord>();
+        public DbSet<WordExample> WordExamples => Set<WordExample>();
+        public DbSet<WordSynonym> WordSynonyms => Set<WordSynonym>();
     }
 }

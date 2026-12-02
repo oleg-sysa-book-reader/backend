@@ -50,9 +50,7 @@ namespace BookReader.Core.Services
                         message,
                         details.FileName);
 
-                    return new ServiceResult<UploadBookResult>(
-                        new UploadBookResult(null, BookStatus.Failed),
-                        message);
+                    return ServiceResult<UploadBookResult>.Failure(message);
                 }
                 var storageRootPath = _config["Storage:BooksPath"] ?? string.Empty;
                 var savingResult = await _storageService.SaveBookToStorageAsync(storageRootPath,
@@ -110,9 +108,7 @@ namespace BookReader.Core.Services
                     CorrelationId,
                     token);
 
-                return new ServiceResult<UploadBookResult>(
-                    new UploadBookResult(newBook, newBook.Status),
-                    null);
+                return ServiceResult<UploadBookResult>.Success(new UploadBookResult(newBook, newBook.Status));
             }
             catch (Exception e)
             {
@@ -124,7 +120,7 @@ namespace BookReader.Core.Services
                     BookStatus.Failed,
                     e.Message),
                     CorrelationId, token);
-                return new ServiceResult<UploadBookResult>(new UploadBookResult(null, BookStatus.Failed), message);
+                return ServiceResult<UploadBookResult>.Failure(message);
             }
         }
 
@@ -134,16 +130,14 @@ namespace BookReader.Core.Services
             {
                 _logger.LogInformation("Getting books by user id. Test log. UserId: {UserId}", userId);
                 var res = await _bookRepository.GetByUserIdAsync(userId, token);
-                return new ServiceResult<IEnumerable<BookModel>>(res.ToDto(), null);
+                return ServiceResult<IEnumerable<BookModel>>.Success(res.ToDto());
             }
             catch (Exception e)
             {
-
-                return new ServiceResult<IEnumerable<BookModel>>(new List<BookModel>(),
-                    $"Failed to get books for user {userId}. Exception: {e.Message}");
+                return ServiceResult<IEnumerable<BookModel>>.Failure($"Failed to get books for user {userId}. Exception: {e.Message}");
             }
-
         }
+
         public async Task<ServiceResult<Book?>> GetBookByUserAndFileNameAsync(int userId,
             string fileName,
             CancellationToken token)
@@ -151,12 +145,11 @@ namespace BookReader.Core.Services
             try
             {
                 var res = await _bookRepository.GetByUserAndFileNameAsync(userId, fileName, token);
-                return new ServiceResult<Book?>(res, null);
+                return ServiceResult<Book?>.Success(res);
             }
             catch (Exception e)
             {
-                return new ServiceResult<Book?>(null,
-                    $"Failed to get books for user {userId}. Exception: {e.Message}");
+                return ServiceResult<Book?>.Failure($"Failed to get books for user {userId}. Exception: {e.Message}");
             }
         }
 
@@ -166,7 +159,7 @@ namespace BookReader.Core.Services
             {
                 var book = await _bookRepository.GetByIdAsync(bookId, token);
                 if (book == null)
-                    return new ServiceResult<bool>(false, $"Cannot find book Id:{bookId}");
+                    return ServiceResult<bool>.Failure($"Cannot find book Id:{bookId}");
 
                 book.Deleted = true;
                 var payload = new BookDeletedPayload(userId, bookId, book.OriginalFileName);
@@ -182,16 +175,15 @@ namespace BookReader.Core.Services
                 await _outboxMessageRepository.AddAsync(outboxMessage, token, false);
                 await _bookRepository.SaveChangesAsync(token);
 
-                return new ServiceResult<bool>(true, null);
+                return ServiceResult<bool>.Success(true);
             }
             catch (Exception ex)
             {
                 var message = $"Cannot delete book. Id: {bookId}";
                 _logger.LogError(ex, message);
-                return new ServiceResult<bool>(false, message);
+                return ServiceResult<bool>.Failure(message);
             }
         }
-
 
         private async Task<bool> ValidateUploadBookModel(UploadBookDetails details, CancellationToken token)
         {
@@ -211,7 +203,6 @@ namespace BookReader.Core.Services
 
             return true;
         }
-
 
     }
 }

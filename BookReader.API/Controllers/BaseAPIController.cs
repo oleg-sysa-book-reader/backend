@@ -10,7 +10,7 @@ namespace BookReader.API.Controllers
         protected IActionResult GenerateResponse<T>(int code, ServiceResult<T>? result = null)
         {
             if (result == null)
-                result = new ServiceResult<T>(default, null);
+                result = ServiceResult<T>.Failure("Something went wrong. Service result is null");
             var isSuccess = string.IsNullOrEmpty(result.Error);
             var response = new ApiResponse<T>()
             {
