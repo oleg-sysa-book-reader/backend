@@ -28,6 +28,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBookRepository, BookRepository>();
         services.AddScoped<ILearningRepository, LearningRepository>();
         services.AddScoped<ITranslationRepository, TranslationRepository>();
+        services.AddScoped<IWordExampleRepository, WordExampleRepository>();
+        services.AddScoped<IWordSynonymRepository, WordSynonymRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IOutboxMessageRepository, OutboxMessageRepository>();
