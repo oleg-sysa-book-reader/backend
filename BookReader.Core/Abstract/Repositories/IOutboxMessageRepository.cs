@@ -1,5 +1,5 @@
-using BookReader.Core.Entities;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.Entities;
 
 namespace BookReader.Core.Abstract.Repositories
 {

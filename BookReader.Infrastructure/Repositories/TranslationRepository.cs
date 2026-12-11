@@ -1,5 +1,5 @@
 using BookReader.Core.Abstract.Repositories;
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using BookReader.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,7 +30,7 @@ namespace BookReader.Infrastructure.Repositories
         }
 
         public async Task<ICollection<Translation>> GetAllAsNoTrackingAsync(CancellationToken token) =>
-            await _context.Translations.AsNoTracking().ToListAsync(token);
+            await _context.Translations.Include(t=> t.Meanings).AsNoTracking().ToListAsync(token);
 
         public Task<List<Translation>> GetAllTranslationsByValuesAsync(List<string> values, CancellationToken token)
         {

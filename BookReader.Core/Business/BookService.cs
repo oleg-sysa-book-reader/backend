@@ -1,13 +1,16 @@
 using System.Text.Json;
+using AngleSharp.Dom;
+using AutoMapper;
 using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Business;
-using BookReader.Core.DTOs.Models;
-using BookReader.Core.Entities;
 using BookReader.Core.Enums;
 using BookReader.Core.Events;
-using BookReader.Core.Extensions.Mappings;
+using BookReader.Core.Models;
+using BookReader.Core.Models.DTO.Books;
+using BookReader.Core.Models.DTO.Translation;
+using BookReader.Core.Models.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -19,6 +22,7 @@ namespace BookReader.Core.Services
         private readonly IBookRepository _bookRepository;
         private readonly IStorageService _storageService;
         private readonly IEventPublisher _eventPublisher;
+        private readonly IMapper _mapper;
         private readonly IOutboxMessageRepository _outboxMessageRepository;
         public BookService(IBookRepository bookRepository,
             IStorageService storageService,
@@ -26,15 +30,17 @@ namespace BookReader.Core.Services
             IConfiguration config,
             IOutboxMessageRepository outboxMessageRepository,
             ILogger<BookService> logger,
+            IMapper mapper,
             IHttpContextAccessor accessor) : base(config, logger, accessor)
         {
             _bookRepository = bookRepository;
             _storageService = storageService;
             _eventPublisher = eventPublisher;
             _outboxMessageRepository = outboxMessageRepository;
+            _mapper = mapper;
         }
-        public async Task<ServiceResult<UploadBookResult>> UploadAsync(Stream stream,
-            UploadBookDetails details,
+        public async Task<ServiceResult<UploadBookResultDTO>> UploadAsync(Stream stream,
+            UploadBookDetailsDTO details,
             CancellationToken token)
         {
             try
@@ -50,7 +56,7 @@ namespace BookReader.Core.Services
                         message,
                         details.FileName);
 
-                    return ServiceResult<UploadBookResult>.Failure(message);
+                    return ServiceResult<UploadBookResultDTO>.Failure(message);
                 }
                 var storageRootPath = _config["Storage:BooksPath"] ?? string.Empty;
                 var savingResult = await _storageService.SaveBookToStorageAsync(storageRootPath,
@@ -62,6 +68,8 @@ namespace BookReader.Core.Services
                     _logger.LogError(
                         "Cannot upload raw file {FileName}. Issue with file storage.",
                         details.FileName);
+                    throw new InvalidOperationException(
+                        $"Cannot upload raw file {details.FileName}. Issue with file storage.");
                 }
                 else
                 {
@@ -85,19 +93,7 @@ namespace BookReader.Core.Services
                     Title = details.Title,
                     Author = details.Author
                 };
-                var metadataSavingResult = await _bookRepository.AddNewBookAsync(newBook);
-                if (!metadataSavingResult)
-                {
-                    const string message =
-                        "File was uploaded, but metadata wasn't saved to database.";
-
-                    _logger.LogError(
-                        "{Message} FileName: {FileName}",
-                        message,
-                        details.FileName);
-
-                    throw new InvalidOperationException(message);
-                }
+                await _bookRepository.AddAsync(newBook, token);
                 _logger.LogInformation("[BOOKPROCESSOR.API] Saved metadata to database. Book ID: {BookId}", newBook.Id);
                 await _eventPublisher.PublishAsync("book-processing",
                     new BookProcessingEvent(details.UserId, newBook.Id),
@@ -108,7 +104,7 @@ namespace BookReader.Core.Services
                     CorrelationId,
                     token);
 
-                return ServiceResult<UploadBookResult>.Success(new UploadBookResult(newBook, newBook.Status));
+                return ServiceResult<UploadBookResultDTO>.Success(new UploadBookResultDTO(newBook, newBook.Status));
             }
             catch (Exception e)
             {
@@ -120,21 +116,22 @@ namespace BookReader.Core.Services
                     BookStatus.Failed,
                     e.Message),
                     CorrelationId, token);
-                return ServiceResult<UploadBookResult>.Failure(message);
+                return ServiceResult<UploadBookResultDTO>.Failure(message);
             }
         }
 
-        public async Task<ServiceResult<IEnumerable<BookModel>>> GetByUserIdAsync(int userId, CancellationToken token)
+        public async Task<ServiceResult<IEnumerable<BookDTO>>> GetByUserIdAsync(int userId, CancellationToken token)
         {
             try
             {
                 _logger.LogInformation("Getting books by user id. Test log. UserId: {UserId}", userId);
                 var res = await _bookRepository.GetByUserIdAsync(userId, token);
-                return ServiceResult<IEnumerable<BookModel>>.Success(res.ToDto());
+                var books = res.Select(b => _mapper.Map<BookDTO>(b)).ToList();
+                return ServiceResult<IEnumerable<BookDTO>>.Success(books);
             }
             catch (Exception e)
             {
-                return ServiceResult<IEnumerable<BookModel>>.Failure($"Failed to get books for user {userId}. Exception: {e.Message}");
+                return ServiceResult<IEnumerable<BookDTO>>.Failure($"Failed to get books for user {userId}. Exception: {e.Message}");
             }
         }
 
@@ -157,12 +154,12 @@ namespace BookReader.Core.Services
         {
             try
             {
-                var book = await _bookRepository.GetByIdAsync(bookId, token);
+                var book = await _bookRepository.GetByIdAsync<Book>(bookId, token);
                 if (book == null)
                     return ServiceResult<bool>.Failure($"Cannot find book Id:{bookId}");
 
                 book.Deleted = true;
-                var payload = new BookDeletedPayload(userId, bookId, book.OriginalFileName);
+                var payload = new BookDeletedPayloadDTO(userId, bookId, book.OriginalFileName);
 
                 var outboxMessage = new OutboxMessage()
                 {
@@ -185,7 +182,7 @@ namespace BookReader.Core.Services
             }
         }
 
-        private async Task<bool> ValidateUploadBookModel(UploadBookDetails details, CancellationToken token)
+        private async Task<bool> ValidateUploadBookModel(UploadBookDetailsDTO details, CancellationToken token)
         {
             if (details.UserId == 0)
                 return false;

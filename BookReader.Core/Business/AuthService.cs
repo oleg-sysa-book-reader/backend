@@ -3,8 +3,9 @@ using System.Security.Claims;
 using System.Text;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
-using BookReader.Core.Entities;
+using BookReader.Core.Constants;
+using BookReader.Core.Models;
+using BookReader.Core.Models.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -72,7 +73,9 @@ namespace BookReader.Core.Business
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Role.Name)
+                new Claim(ClaimTypes.Role, user.Role.Name),
+                new(GeneralConstants.SOURCE_LANG, "en"),
+                new(GeneralConstants.TARGET_LANG, "ua"),
             };
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

@@ -1,4 +1,4 @@
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -25,16 +25,10 @@ namespace BookReader.Infrastructure.Persistence.Configurations
             builder.Property(x => x.SourceWord)
                 .IsRequired();
 
-            builder.Property(x => x.TranslatedWord)
-                .IsRequired();
-
-            builder.Property(x => x.PartOfSpeech)
-                .IsRequired();
-
             builder.Property(x => x.CreatedAt)
                 .IsRequired();
 
-            builder.HasIndex(x => new { x.SourceLang, x.TargetLang, x.SourceWord, x.PartOfSpeech })
+            builder.HasIndex(x => new { x.SourceLang, x.TargetLang, x.SourceWord })
                 .HasDatabaseName("IX_Translations_Search")
                 .IsUnique();
 

@@ -1,5 +1,5 @@
 using BookReader.Core.Abstract.Repositories;
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using BookReader.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +17,7 @@ namespace BookReader.Infrastructure.Repositories
             await SaveChangesAsync(token);
         }
 
-        public async Task AddBatchAsync(IReadOnlyCollection<WordExample> examples,
+        public async Task AddBatchAsync(List<WordExample> examples,
             CancellationToken token,
             bool enforceSaving = true)
         {
@@ -31,10 +31,10 @@ namespace BookReader.Infrastructure.Repositories
             }
         }
 
-        public Task<List<WordExample>> GetByTranslationIdAsync(int translationId, CancellationToken token) =>
+        public Task<List<WordExample>> GetByMeaningIdAsync(int translationId, CancellationToken token) =>
             _context.WordExamples
                 .AsNoTracking()
-                .Where(example => example.TranslationId == translationId)
+                .Where(example => example.WordMeaningId == translationId)
                 .ToListAsync(token);
 
         public async Task<bool> DeleteAsync(int id, CancellationToken token)

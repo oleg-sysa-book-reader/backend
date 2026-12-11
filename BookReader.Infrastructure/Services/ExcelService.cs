@@ -1,5 +1,5 @@
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
+using BookReader.Core.Models.DTO.Learning;
 using ClosedXML.Excel;
 
 namespace BookReader.Infrastructure.Services;
@@ -27,7 +27,7 @@ public sealed class ExcelService : IExcelService
         return words;
     }
 
-    public Stream ExportLearningWords(IReadOnlyCollection<LearningWordModel> words)
+    public Stream ExportLearningWords(IReadOnlyCollection<LearningWordModelDTO> words)
     {
         ArgumentNullException.ThrowIfNull(words);
 
@@ -40,19 +40,29 @@ public sealed class ExcelService : IExcelService
             worksheet.Cell(1, 2).Value = "Translation";
             worksheet.Cell(1, 3).Value = "English example sentence";
             worksheet.Cell(1, 4).Value = "Example sentence translation";
-            worksheet.Range(1, 1, 1, 4).Style.Font.Bold = true;
+            worksheet.Cell(1, 5).Value = "Synonyms";
+            worksheet.Range(1, 1, 1, 5).Style.Font.Bold = true;
 
             var row = 2;
             foreach (var word in words)
             {
-                worksheet.Cell(row, 1).Value = word.SourceValue;
-                worksheet.Cell(row, 2).Value = word.Translation;
-                worksheet.Cell(row, 3).Value = string.Empty;
-                worksheet.Cell(row, 4).Value = string.Empty;
-                row++;
+                foreach (var meaning in word.Meanings)
+                {
+                    var example = meaning.Examples.FirstOrDefault();
+                    var synonyms = string.Join(", ", meaning.Synonyms
+                        .Select(synonym => synonym.Source)
+                        .Where(synonym => !string.IsNullOrWhiteSpace(synonym)));
+
+                    worksheet.Cell(row, 1).Value = string.Empty;
+                    worksheet.Cell(row, 2).Value = meaning.WordTranslation;
+                    worksheet.Cell(row, 3).Value = example?.Source ?? string.Empty;
+                    worksheet.Cell(row, 4).Value = example?.Translation ?? string.Empty;
+                    worksheet.Cell(row, 5).Value = synonyms;
+                    row++;
+                }
             }
 
-            worksheet.Columns(1, 4).AdjustToContents();
+            worksheet.Columns(1, 5).AdjustToContents();
             workbook.SaveAs(stream);
         }
 

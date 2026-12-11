@@ -4,6 +4,7 @@ namespace BookReader.Core.Enums
     {
         BookNotificationEvent = 1,
         BookProcessingEvent = 2,
-        ExcelImportNotificationEvent = 3
+        ExcelImportNotificationEvent = 3,
+        AiLearningWordEvent = 4
     }
 }

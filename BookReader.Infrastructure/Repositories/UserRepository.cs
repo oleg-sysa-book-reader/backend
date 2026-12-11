@@ -1,5 +1,5 @@
 using BookReader.Core.Abstract.Repositories;
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using BookReader.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 

@@ -2,10 +2,10 @@ using System.Text.Json;
 using BookReader.BookProcessor.Abstract;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
-using BookReader.Core.Entities;
 using BookReader.Core.Enums;
 using BookReader.Core.Extensions;
+using BookReader.Core.Models.DTO.Books;
+using BookReader.Core.Models.Entities;
 using Serilog.Context;
 
 namespace BookReader.BookProcessor.Services.Handlers
@@ -26,7 +26,7 @@ namespace BookReader.BookProcessor.Services.Handlers
 
         public OutboxMessageType Type => OutboxMessageType.BookDeleted;
 
-        public async Task HandleAsync(IEnumerable<OutboxMessage> messages, CancellationToken token)
+        public async Task HandleAsync(ICollection<OutboxMessage> messages, CancellationToken token)
         {
             if (messages.IsNullOrEmpty())
                 return;
@@ -38,7 +38,7 @@ namespace BookReader.BookProcessor.Services.Handlers
                     _logger.LogInformation("Started message processing. Type: {EventType}, MessageId: {Id}", message.EventType, message.Id);
                     try
                     {
-                        var data = JsonSerializer.Deserialize<BookDeletedPayload>(message.Payload);
+                        var data = JsonSerializer.Deserialize<BookDeletedPayloadDTO>(message.Payload);
                         if (data == null)
                         {
                             message.LastError = "Invalid BookDeleted payload";

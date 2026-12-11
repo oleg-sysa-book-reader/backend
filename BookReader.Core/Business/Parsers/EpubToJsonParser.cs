@@ -3,8 +3,8 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using BookReader.Core.Abstract.Business;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.DTO.Books;
 using VersOne.Epub;
 namespace BookReader.Core.Business.Parsers
 {
@@ -17,7 +17,7 @@ namespace BookReader.Core.Business.Parsers
         {
             _storageService = storageService;
         }
-        public async Task<CompositeNode> ParseFile(string path)
+        public async Task<CompositeNodeDTO> ParseFile(string path)
         {
             var chapters = new List<ITextElement>();
             using var stream = await _storageService.GetBookAsync(path);
@@ -26,7 +26,7 @@ namespace BookReader.Core.Business.Parsers
             foreach (var (chapter, index) in book.ReadingOrder.Select((chapter, index) => (chapter, index)))
             {
                 IDocument document = await parser.ParseDocumentAsync(chapter.Content);
-                var chapterElement = new CompositeNode()
+                var chapterElement = new CompositeNodeDTO()
                 {
                     NodeType = TextNodeType.Chapter
                 };
@@ -39,7 +39,7 @@ namespace BookReader.Core.Business.Parsers
                 {
                     var p = paragraphs[i];
                     var pStyles = p.GetAttribute("style");
-                    var paragraph = new CompositeNode()
+                    var paragraph = new CompositeNodeDTO()
                     {
                         NodeType = TextNodeType.Paragraph
                     };
@@ -62,7 +62,7 @@ namespace BookReader.Core.Business.Parsers
                         var s = sentences[j];
                         if (string.IsNullOrEmpty(s))
                             continue;
-                        var sentenceTextObject = new CompositeNode()
+                        var sentenceTextObject = new CompositeNodeDTO()
                         {
                             NodeType = TextNodeType.Sentence
                         };
@@ -72,7 +72,7 @@ namespace BookReader.Core.Business.Parsers
                         for (int k = 0; k < words.Length; k++)
                         {
                             var w = words[k];
-                            var textValue = new TextNode()
+                            var textValue = new TextNodeDTO()
                             {
                                 Value = w,
                                 NodeType = TextNodeType.Word
@@ -84,7 +84,7 @@ namespace BookReader.Core.Business.Parsers
                 }
                 // chapterElement.CharsCount = chapterElement.Children.Sum(p => p.CharsCount);
             }
-            var bookNode = new CompositeNode()
+            var bookNode = new CompositeNodeDTO()
             {
                 NodeType = TextNodeType.Document,
             };

@@ -1,7 +1,7 @@
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Business;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.DTO.Books;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -16,12 +16,12 @@ namespace BookReader.Infrastructure.Services
             IHttpContextAccessor httpContextAccessor) : base(_config, logger, httpContextAccessor)
         {
         }
-        public async Task<UploadFileResult> SaveBookToStorageAsync(string storagePath, Stream stream,
+        public async Task<UploadFileResultDTO> SaveBookToStorageAsync(string storagePath, Stream stream,
             string fileName, int userId, CancellationToken token)
         {
             var storageUserPath = Path.Combine(storagePath, userId.ToString());
             if (string.IsNullOrEmpty(storageUserPath))
-                return new UploadFileResult(BookStatus.Failed, storageUserPath);
+                return new UploadFileResultDTO(BookStatus.Failed, storageUserPath);
             if (!Directory.Exists(storageUserPath))
             {
                 Directory.CreateDirectory(storageUserPath);
@@ -29,7 +29,7 @@ namespace BookReader.Infrastructure.Services
             var filePath = Path.Combine(storageUserPath, fileName);
             await using var fileStream = File.Create(filePath);
             await stream.CopyToAsync(fileStream, token);
-            return new UploadFileResult(BookStatus.SavedToStorage, filePath);
+            return new UploadFileResultDTO(BookStatus.SavedToStorage, filePath);
         }
 
         public async Task<bool> DeleteBookFromStorage(int userId, string fileName)
@@ -48,9 +48,9 @@ namespace BookReader.Infrastructure.Services
             return true;
         }
 
-        public async Task<UploadFileResult> SaveParsedBookToStorageAsync(int userId,
+        public async Task<UploadFileResultDTO> SaveParsedBookToStorageAsync(int userId,
             int bookId,
-            CompositeNode data,
+            CompositeNodeDTO data,
             CancellationToken token)
         {
             var bookPath = Path.Combine(string.Empty, userId.ToString(), bookId.ToString());
@@ -59,7 +59,7 @@ namespace BookReader.Infrastructure.Services
                 Directory.CreateDirectory(bookPath);
             }
 
-            return new UploadFileResult(BookStatus.Ready, bookPath);
+            return new UploadFileResultDTO(BookStatus.Ready, bookPath);
         }
 
         public Task<Stream> GetBookAsync(string path, CancellationToken cancellationToken = default) =>

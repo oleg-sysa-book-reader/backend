@@ -1,4 +1,4 @@
-using BookReader.Core.Abstract.Services;
+using BookReader.Core.Abstract.Services.Translations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,7 +18,7 @@ namespace BookReader.API.Controllers
         [HttpGet]
         public async Task<IActionResult> Translate(string value, string context, CancellationToken token)
         {
-            var res = await _translationService.TranslateAsync(value, context, token);
+            var res = await _translationService.TranslateWordAsync(value, context, token);
             var statusCode = res.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status404NotFound;

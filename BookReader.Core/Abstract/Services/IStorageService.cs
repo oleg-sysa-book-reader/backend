@@ -1,14 +1,14 @@
-using BookReader.Core.DTOs.Models;
+using BookReader.Core.Models.DTO.Books;
 
 namespace BookReader.Core.Abstract.Services
 {
     public interface IStorageService
     {
-        Task<UploadFileResult> SaveBookToStorageAsync(string storagePath, Stream stream,
+        Task<UploadFileResultDTO> SaveBookToStorageAsync(string storagePath, Stream stream,
             string fileName, int userId, CancellationToken token = default);
-        Task<UploadFileResult> SaveParsedBookToStorageAsync(int userId,
+        Task<UploadFileResultDTO> SaveParsedBookToStorageAsync(int userId,
             int bookId,
-            CompositeNode data,
+            CompositeNodeDTO data,
             CancellationToken token = default);
 
         Task<bool> DeleteBookFromStorage(int userId, string fileName);

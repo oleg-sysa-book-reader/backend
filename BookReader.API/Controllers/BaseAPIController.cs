@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using BookReader.API.Models.Responses;
-using BookReader.Core.DTOs.Models;
+using BookReader.Core.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookReader.API.Controllers

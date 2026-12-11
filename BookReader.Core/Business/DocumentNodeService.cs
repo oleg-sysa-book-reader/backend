@@ -4,9 +4,11 @@ using AngleSharp.Dom;
 using BookReader.Core.Abstract.Business;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
 using BookReader.Core.Extensions;
+using BookReader.Core.Models;
+using BookReader.Core.Models.DTO.Books;
+using BookReader.Core.Models.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -32,35 +34,35 @@ namespace BookReader.Core.Business
             _bookRepository = bookRepository;
         }
 
-        public async Task<ServiceResult<BookViewResult>> GetPageContentAsync(int userId, int bookId,
+        public async Task<ServiceResult<BookViewResultDTO>> GetPageContentAsync(int userId, int bookId,
             int pageNumber, bool useBookmark,
             CancellationToken token)
         {
             var cacheKey = CacheExtensions.BuildCacheBookKey(userId, bookId);
-            var bookState = await _cacheService.GetAsync<BookState>(cacheKey);
+            var bookState = await _cacheService.GetAsync<BookStateDTO>(cacheKey);
             if (bookState == null)
             {
-                var book = await _bookRepository.GetByIdAsync(bookId, token);
+                var book = await _bookRepository.GetByIdAsync<Book>(bookId, token);
                 if (book == null || book.ParsedFilesPath == null)
-                    return ServiceResult<BookViewResult>.Failure($"Cannot find book. Id:{bookId}");
+                    return ServiceResult<BookViewResultDTO>.Failure($"Cannot find book. Id:{bookId}");
 
                 using var fileStream = await _storageService.GetParsedBookAsync(book.ParsedFilesPath);
                 using var reader = new StreamReader(fileStream);
                 var rawBook = await reader.ReadToEndAsync(token);
                 if (string.IsNullOrEmpty(rawBook))
-                    return ServiceResult<BookViewResult>.Failure($"Cannot get text from file. Book. Id:{bookId}");
+                    return ServiceResult<BookViewResultDTO>.Failure($"Cannot get text from file. Book. Id:{bookId}");
 
-                var bookNode = JsonSerializer.Deserialize<CompositeNode>(rawBook);
+                var bookNode = JsonSerializer.Deserialize<CompositeNodeDTO>(rawBook);
                 if (bookNode == null)
-                    return ServiceResult<BookViewResult>.Failure($"Cannot deserialize json from file. Book. Id:{bookId}");
+                    return ServiceResult<BookViewResultDTO>.Failure($"Cannot deserialize json from file. Book. Id:{bookId}");
 
-                var pages = new List<BookPage>();
-                var paragraphs = bookNode.Children.Cast<CompositeNode>().SelectMany(c => c.Children).ToList();
-                foreach (var par in paragraphs.Cast<CompositeNode>())
+                var pages = new List<BookPageDTO>();
+                var paragraphs = bookNode.Children.Cast<CompositeNodeDTO>().SelectMany(c => c.Children).ToList();
+                foreach (var par in paragraphs.Cast<CompositeNodeDTO>())
                 {
                     CreatePage(pages, par);
                 }
-                bookState = new BookState()
+                bookState = new BookStateDTO()
                 {
                     Pages = pages.ToDictionary(p => p.Number),
                     BookId = bookId,
@@ -75,7 +77,7 @@ namespace BookReader.Core.Business
             if (string.IsNullOrEmpty(bookContent))
                 bookContent = "<div>Empty</div>";
 
-            var res = new BookViewResult()
+            var res = new BookViewResultDTO()
             {
                 Content = bookContent,
                 IsLastPage = bookState.IsLastPage,
@@ -83,12 +85,12 @@ namespace BookReader.Core.Business
                 CurrentPageNumber = pageNumber
             };
 
-            return ServiceResult<BookViewResult>.Success(res);
+            return ServiceResult<BookViewResultDTO>.Success(res);
         }
 
         private async Task<int> UpdateBookmark(int bookId, int pageNumber, bool useBookmark, CancellationToken token)
         {
-            var book = await _bookRepository.GetByIdAsync(bookId, CancellationToken.None);
+            var book = await _bookRepository.GetByIdAsync<Book>(bookId, CancellationToken.None);
             if (book == null)
                 return 1;
 
@@ -105,7 +107,7 @@ namespace BookReader.Core.Business
             return pageNumber;
         }
 
-        private async Task<string> BuildChapterHtmlContent(BookState book,
+        private async Task<string> BuildChapterHtmlContent(BookStateDTO book,
             int pageNumber)
         {
             var context = BrowsingContext.New(Configuration.Default);
@@ -121,12 +123,12 @@ namespace BookReader.Core.Business
             return document.DocumentElement.OuterHtml;
         }
 
-        private void CreatePage(List<BookPage> pagesList, CompositeNode node)
+        private void CreatePage(List<BookPageDTO> pagesList, CompositeNodeDTO node)
         {
             var lastPage = pagesList.LastOrDefault();
             if (lastPage == null)
             {
-                lastPage = new BookPage()
+                lastPage = new BookPageDTO()
                 {
                     Number = 1,
                     Paragraphs = new List<ITextElement>() { node }
@@ -153,7 +155,7 @@ namespace BookReader.Core.Business
                         }).ToList();
                         skippedParagraphs += newPageParagraphs.Count;
                         lastAddedPageNumber++;
-                        var newPage = new BookPage()
+                        var newPage = new BookPageDTO()
                         {
                             Paragraphs = newPageParagraphs,
                             Number = lastAddedPageNumber
@@ -211,7 +213,7 @@ namespace BookReader.Core.Business
             }
             else
             {
-                if (element.NodeType == TextNodeType.Word && element is TextNode text)
+                if (element.NodeType == TextNodeType.Word && element is TextNodeDTO text)
                 {
                     htmlNode.TextContent = $"{text.Value ?? string.Empty}";
                     parrent.Append(doc.CreateTextNode(" "));
@@ -220,7 +222,7 @@ namespace BookReader.Core.Business
                 parrent.Append(htmlNode);
             }
 
-            if (element is CompositeNode compositeEl && !compositeEl.Children.IsNullOrEmpty())
+            if (element is CompositeNodeDTO compositeEl && !compositeEl.Children.IsNullOrEmpty())
             {
                 foreach (var child in compositeEl.Children)
                 {

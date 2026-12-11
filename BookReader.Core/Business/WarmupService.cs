@@ -27,8 +27,8 @@ namespace BookReader.Core.Business
             var allTranslations = await translationRepository.GetAllAsNoTrackingAsync(cancellationToken);
             var translationDict = allTranslations
                 .ToDictionary(t =>
-                t.SourceWord.BuildCacheTranslationKey(t.SourceLang, t.TargetLang, t.PartOfSpeech),
-                t => t.TranslatedWord);
+                t.SourceWord.BuildCacheTranslationKey(t.SourceLang, t.TargetLang),
+                t => t.Meanings.Select(m=> m.WordTranslation));
 
             await cacheService.SetBatchAsync(translationDict);
         }

@@ -22,7 +22,7 @@ namespace BookReader.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BookReader.Core.Entities.Book", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.Book", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -80,7 +80,7 @@ namespace BookReader.Infrastructure.Migrations
                     b.ToTable("books", (string)null);
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.LearningWord", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.LearningWord", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -103,7 +103,7 @@ namespace BookReader.Infrastructure.Migrations
                     b.ToTable("LearningWords");
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.OutboxMessage", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.OutboxMessage", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -141,7 +141,7 @@ namespace BookReader.Infrastructure.Migrations
                     b.ToTable("OutboxMessages");
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.Role", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.Role", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -174,13 +174,16 @@ namespace BookReader.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.Translation", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.Translation", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SourceLang")
                         .IsRequired()
@@ -196,7 +199,7 @@ namespace BookReader.Infrastructure.Migrations
                         .HasMaxLength(5)
                         .HasColumnType("character varying(5)");
 
-                    b.Property<string>("TranslatedWord")
+                    b.Property<string>("WordTranslation")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -209,7 +212,7 @@ namespace BookReader.Infrastructure.Migrations
                     b.ToTable("translations", (string)null);
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.User", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -249,15 +252,97 @@ namespace BookReader.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.LearningWord", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordExample", b =>
                 {
-                    b.HasOne("BookReader.Core.Entities.Translation", "Translation")
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Sentence")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("TranslationValue")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("WordMeaningId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WordMeaningId");
+
+                    b.ToTable("word_examples", (string)null);
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordMeaning", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("PartOfSpeech")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TranslationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WordTranslation")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TranslationId");
+
+                    b.ToTable("word_meanings", (string)null);
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordSynonym", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SynonymTranslation")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("WordMeaningId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WordMeaningId");
+
+                    b.ToTable("word_synonyms", (string)null);
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.LearningWord", b =>
+                {
+                    b.HasOne("BookReader.Core.Models.Entities.Translation", "Translation")
                         .WithMany()
                         .HasForeignKey("TranslationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("BookReader.Core.Entities.User", "User")
+                    b.HasOne("BookReader.Core.Models.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -268,15 +353,60 @@ namespace BookReader.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("BookReader.Core.Entities.User", b =>
+            modelBuilder.Entity("BookReader.Core.Models.Entities.User", b =>
                 {
-                    b.HasOne("BookReader.Core.Entities.Role", "Role")
+                    b.HasOne("BookReader.Core.Models.Entities.Role", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordExample", b =>
+                {
+                    b.HasOne("BookReader.Core.Models.Entities.WordMeaning", "Meaning")
+                        .WithMany("Examples")
+                        .HasForeignKey("WordMeaningId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Meaning");
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordMeaning", b =>
+                {
+                    b.HasOne("BookReader.Core.Models.Entities.Translation", "Translation")
+                        .WithMany("Meanings")
+                        .HasForeignKey("TranslationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Translation");
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordSynonym", b =>
+                {
+                    b.HasOne("BookReader.Core.Models.Entities.WordMeaning", "Meaning")
+                        .WithMany("Synonyms")
+                        .HasForeignKey("WordMeaningId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Meaning");
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.Translation", b =>
+                {
+                    b.Navigation("Meanings");
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.WordMeaning", b =>
+                {
+                    b.Navigation("Examples");
+
+                    b.Navigation("Synonyms");
                 });
 #pragma warning restore 612, 618
         }

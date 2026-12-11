@@ -27,12 +27,12 @@ namespace BookReader.BookProcessor.Services
                     var handlers = scope.ServiceProvider.GetServices<IOutboxMessageHandler>().ToDictionary(h => h.Type);
                     var repo = scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>();
                     var messagesForProcessing = await repo.GetMessagesForProcessingAsync(stoppingToken);
-                    var messageGroups = messagesForProcessing.GroupBy(m => m.EventType);
+                    var messageGroups = messagesForProcessing.GroupBy(m => m.EventType).ToDictionary(g=> g.Key, g=> g.ToList());
                     foreach (var messageGroup in messageGroups)
                     {
                         if (!handlers.TryGetValue(messageGroup.Key, out var handler))
                             continue;
-                        await handler.HandleAsync(messageGroup, stoppingToken);
+                        await handler.HandleAsync(messageGroup.Value, stoppingToken);
                     }
                 }
                 catch (Exception ex)

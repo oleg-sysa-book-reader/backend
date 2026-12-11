@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using BookReader.API.Models.Requests;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
+using BookReader.Core.Models.DTO.Books;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -40,7 +40,7 @@ namespace BookReader.API.Controllers
         {
             int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);
             await using var stream = request.File.OpenReadStream();
-            var fileDetails = new UploadBookDetails(request.File.FileName,
+            var fileDetails = new UploadBookDetailsDTO(request.File.FileName,
                 request.Title,
                 request.Author,
                 request.File.Length,

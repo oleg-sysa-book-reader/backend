@@ -1,4 +1,4 @@
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -22,13 +22,13 @@ namespace BookReader.Infrastructure.Persistence.Configurations
                 .HasMaxLength(300)
                 .IsRequired();
 
-            builder.Property(x => x.TranslationId)
+            builder.Property(x => x.WordMeaningId)
                 .IsRequired();
 
-            builder.HasIndex(x => x.TranslationId);
-            builder.HasOne(x => x.Translation)
+            builder.HasIndex(x => x.WordMeaningId);
+            builder.HasOne(x => x.Meaning)
                .WithMany(x => x.Examples)
-               .HasForeignKey(x => x.TranslationId)
+               .HasForeignKey(x => x.WordMeaningId)
                .IsRequired()
                .OnDelete(DeleteBehavior.Cascade);
         }

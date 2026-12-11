@@ -1,15 +1,19 @@
 using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
+using BookReader.Core.Abstract.Services.AI;
+using BookReader.Core.Abstract.Services.Translations;
 using BookReader.Core.Business;
-using BookReader.Core.Entities;
+using BookReader.Core.Models;
+using BookReader.Core.Models.ConfigurationOptions;
+using BookReader.Core.Models.Entities;
 using BookReader.Core.Services;
 using BookReader.Infrastructure.Persistence;
-using BookReader.Infrastructure.Persistence.Configurations;
 using BookReader.Infrastructure.Repositories;
 using BookReader.Infrastructure.Services;
 using BookReader.Infrastructure.Services.Messaging;
 using BookReader.Infrastructure.Services.Translations;
+using BookReader.Infrastructure.Services.Translations.Providers;
 using MassTransit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -37,13 +41,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStorageService, AzureStorageService>();
         services.AddScoped<IDocumentNodeService, DocumentNodeService>();
         services.AddScoped<IEventPublisher, MassTransitEventPublisher>();
-        services.AddScoped<IBookParserService, BookParserService>();
-        services.AddScoped<ITranslationService, TranslationService>();
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<ILearningService, LearningService>();
+        services.AddScoped<IApiLearningService, ApiLearningService>();
         services.AddScoped<IExcelService, ExcelService>();
-
+        services.AddScoped<ITranslationService, TranslationService>();
+        services.AddScoped<ITranslationProvider, DeeplProvider>();
 
         return services;
     }
@@ -59,7 +62,9 @@ public static class ServiceCollectionExtensions
 
         services.ConfigureCaching(configuration);
         services.Configure<AzureStorageOptions>(configuration.GetSection("AzureStorage"));
-
+        services.AddHttpClient<IAIProvider, GroqAIProvider>();
+        services.AddScoped<IPromptProvider, PromptProvider>();
+        services.AddAutoMapper(cfg => { }, typeof(EntityModelsMappingProfile).Assembly);
         return services;
     }
 

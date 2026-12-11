@@ -1,11 +1,11 @@
-using BookReader.Core.Entities;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.Entities;
 
 namespace BookReader.BookProcessor.Abstract
 {
     public interface IOutboxMessageHandler
     {
         OutboxMessageType Type { get; }
-        Task HandleAsync(IEnumerable<OutboxMessage> messages, CancellationToken token);
+        Task HandleAsync(ICollection<OutboxMessage> messages, CancellationToken token);
     }
 }

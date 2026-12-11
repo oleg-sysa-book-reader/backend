@@ -1,5 +1,5 @@
-using BookReader.Core.DTOs.Models;
-using BookReader.Core.Entities;
+using BookReader.Core.Models;
+using BookReader.Core.Models.Entities;
 
 namespace BookReader.Core.Abstract.Services
 {

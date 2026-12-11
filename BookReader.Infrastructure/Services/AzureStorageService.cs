@@ -2,9 +2,9 @@ using System.Text.Json;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
-using BookReader.Infrastructure.Persistence.Configurations;
+using BookReader.Core.Models.ConfigurationOptions;
+using BookReader.Core.Models.DTO.Books;
 using Microsoft.Extensions.Options;
 
 namespace BookReader.Infrastructure.Services
@@ -13,8 +13,6 @@ namespace BookReader.Infrastructure.Services
     {
         private readonly BlobContainerClient _booksContainer;
         private readonly BlobContainerClient _parsedBooksContainer;
-        //private readonly string _booksContainerName;
-        //private readonly string _parsedBooksContainerName;
 
         public AzureStorageService(IOptions<AzureStorageOptions> options)
         {
@@ -23,8 +21,6 @@ namespace BookReader.Infrastructure.Services
 
             _booksContainer = serviceClient.GetBlobContainerClient(settings.BooksContainer);
             _parsedBooksContainer = serviceClient.GetBlobContainerClient(settings.ParsedBooksContainer);
-            //_booksContainerName = settings.BooksContainer;
-            //_parsedBooksContainerName = settings.ParsedBooksContainer;
         }
 
         public async Task<bool> DeleteBookFromStorage(int userId, string fileName)
@@ -64,7 +60,7 @@ namespace BookReader.Infrastructure.Services
             return await blobClient.OpenReadAsync(cancellationToken: cancellationToken);
         }
 
-        public async Task<UploadFileResult> SaveBookToStorageAsync(string storagePath,
+        public async Task<UploadFileResultDTO> SaveBookToStorageAsync(string storagePath,
             Stream stream,
             string fileName,
             int userId,
@@ -73,12 +69,12 @@ namespace BookReader.Infrastructure.Services
             var virtualFilePath = $"{userId}/{fileName}";
             var blobClient = _booksContainer.GetBlobClient(virtualFilePath);
             var res = await blobClient.UploadAsync(stream, overwrite: false, cancellationToken: token);
-            return new UploadFileResult(BookStatus.SavedToStorage, virtualFilePath);
+            return new UploadFileResultDTO(BookStatus.SavedToStorage, virtualFilePath);
         }
 
-        public async Task<UploadFileResult> SaveParsedBookToStorageAsync(int userId,
+        public async Task<UploadFileResultDTO> SaveParsedBookToStorageAsync(int userId,
             int bookId,
-            CompositeNode data,
+            CompositeNodeDTO data,
             CancellationToken token = default)
         {
             var path = Path.Combine(userId.ToString(), bookId.ToString());
@@ -99,7 +95,7 @@ namespace BookReader.Infrastructure.Services
                 var blobClient = _parsedBooksContainer.GetBlobClient(filePath);
                 var res = await blobClient.UploadAsync(stream, overwrite: false, cancellationToken: token);
 
-                return new UploadFileResult(BookStatus.SavedToStorage, filePath);
+                return new UploadFileResultDTO(BookStatus.SavedToStorage, filePath);
             }
             catch (Exception)
             {

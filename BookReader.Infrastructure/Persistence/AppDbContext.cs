@@ -1,4 +1,4 @@
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookReader.Infrastructure.Persistence
@@ -21,6 +21,7 @@ namespace BookReader.Infrastructure.Persistence
         public DbSet<Role> Roles => Set<Role>();
         public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
         public DbSet<LearningWord> LearningWords => Set<LearningWord>();
+        public DbSet<WordMeaning> WordMeanings => Set<WordMeaning>();
         public DbSet<WordExample> WordExamples => Set<WordExample>();
         public DbSet<WordSynonym> WordSynonyms => Set<WordSynonym>();
     }
