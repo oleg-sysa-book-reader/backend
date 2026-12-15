@@ -1,5 +1,4 @@
 using BookReader.Core.Abstract.Repositories;
-using BookReader.Core.Models.DTO.Learning;
 using BookReader.Core.Models.Entities;
 using BookReader.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -41,20 +40,15 @@ namespace BookReader.Infrastructure.Repositories
                 .Where(lw => lw.UserId == userId && (translationId == null || translationId == lw.TranslationId))
                 .ToListAsync(token);
 
-        public Task<List<LearningWordModelDTO>> GetLearningWordsWithValues(int userId, CancellationToken token, int? translationId = null)
+        public async Task<List<LearningWord>> GetLearningWordsWithValues(int userId, CancellationToken token, int? translationId = null)
         {
-            return Task.FromResult(new List<LearningWordModelDTO>());
-            //return _context.LearningWords
-            //    .Include(lw => lw.Translation)
-            //    .Where(lw => lw.UserId == userId && (translationId == null || translationId == lw.TranslationId))
-            //    .Select(lw => new LearningWordModelDTO()
-            //    {
-            //        SourceValue = lw.Translation.SourceWord,
-            //        Id = lw.Id,
-            //        TranslationId = lw.TranslationId,
-            //        Translation = lw.Translation.TranslatedWord,
-            //        UserId = lw.UserId,
-            //    }).ToListAsync();
+            return await _context.LearningWords
+                .Include(lw => lw.Translation)
+                    .ThenInclude(t => t.Meanings)
+                        .ThenInclude(m => m.Examples)
+                .Where(lw => lw.UserId == userId &&
+                             (translationId == null || translationId == lw.TranslationId))
+                .ToListAsync(token);
         }
 
     }

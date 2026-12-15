@@ -47,8 +47,8 @@ namespace BookReader.BookProcessor.Services.Handlers
                             continue;
                         }
 
-                        var deletedBook = await _storageService.DeleteBookFromStorage(data.UserId, data.OriginalFileName);
-                        var deletedParsedBook = await _storageService.DeleteParsedBookFromStorage(data.UserId, data.BookId, token);
+                        var deletedBook = await _storageService.DeleteBookFromStorage(data.OriginalFileName);
+                        var deletedParsedBook = await _storageService.DeleteParsedBookFromStorage(data.BookId, token);
 
                         if (deletedBook && deletedParsedBook)
                         {

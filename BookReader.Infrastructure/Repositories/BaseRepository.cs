@@ -1,5 +1,7 @@
 
+using AngleSharp.Dom;
 using BookReader.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookReader.Infrastructure.Repositories;
 
@@ -58,4 +60,19 @@ public abstract class BaseRepository
         if (ensureSave)
             await _context.SaveChangesAsync(token);
     }
+
+    public async Task UpdateRangeAsync<T>(IEnumerable<T> entities, CancellationToken token = default, bool enforceSave = true) where T : class
+    {
+        _context.Set<T>().UpdateRange(entities);
+        if (enforceSave)
+            await _context.SaveChangesAsync(token);
+    }
+
+    public async Task AddRangeAsync<T>(IEnumerable<T> entities, CancellationToken token = default, bool enforceSave = true) where T : class
+    {
+        await _context.Set<T>().AddRangeAsync(entities, token);
+        if (enforceSave)
+            await _context.SaveChangesAsync(token);
+    }
+
 }

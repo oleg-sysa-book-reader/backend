@@ -64,7 +64,7 @@ namespace BookReader.BookProcessor.Services
                 await _repository.SaveChangesAsync(token);
                 await _eventPublisher.PublishAsync("book-notifications", new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
                 _logger.LogInformation("[BOOKPROCESSOR] BOOK PARSED. BookId: {BookId}", bookId);
-                var savingResult = await _storageService.SaveParsedBookToStorageAsync(book.UserId, book.Id,
+                var savingResult = await _storageService.SaveParsedBookToStorageAsync(userId, book.Id,
                         bookNode,
                         token);
                 book.ParsedFilesPath = savingResult.Path;

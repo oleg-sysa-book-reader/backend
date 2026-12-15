@@ -10,6 +10,7 @@ namespace BookReader.Infrastructure.Repositories
         public TranslationRepository(AppDbContext context) : base(context)
         {
         }
+
         public async Task<int> AddTranslationAsync(Translation translation, CancellationToken token)
         {
             _context.Translations.Add(translation);

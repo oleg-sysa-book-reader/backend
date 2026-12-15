@@ -37,6 +37,12 @@ namespace BookReader.Infrastructure.Services.Translations.Providers
                             new { text = prompt }
                         }
                     }
+                },
+                generationConfig = new
+                {
+                    responseMimeType = "application/json",
+                    maxOutputTokens = 8192,
+                    temperature = 0.2
                 }
             });
 
@@ -64,7 +70,9 @@ namespace BookReader.Infrastructure.Services.Translations.Providers
             var result = await JsonSerializer.DeserializeAsync<T>(stream,
                 new JsonSerializerOptions
                 {
-                    PropertyNameCaseInsensitive = true
+                    PropertyNameCaseInsensitive = true,
+                    AllowTrailingCommas = true,
+                    ReadCommentHandling = JsonCommentHandling.Skip
                 });
 
             if(result == null)

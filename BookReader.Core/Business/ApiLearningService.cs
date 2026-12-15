@@ -3,10 +3,12 @@ using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Abstract.Services.Translations;
+using BookReader.Core.Enums;
 using BookReader.Core.Events;
 using BookReader.Core.Extensions;
 using BookReader.Core.Models;
 using BookReader.Core.Models.DTO.Learning;
+using BookReader.Core.Models.DTO.Translation;
 using BookReader.Core.Models.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -21,6 +23,7 @@ namespace BookReader.Core.Business
         private readonly IExcelService _excelService;
         private readonly IEventPublisher _eventPublisher;
         private readonly IMapper _mapper;
+        private readonly IStorageService _storageService;
 
         public ApiLearningService(ICacheService cacheService,
             ILearningRepository learningRepository,
@@ -30,6 +33,7 @@ namespace BookReader.Core.Business
             IEventPublisher eventPublisher,
             IHttpContextAccessor httpContextAccessor,
             ITranslationRepository translationRepository,
+            IStorageService storageService,
             IMapper mapper) : base(config, logger, httpContextAccessor)
         {
             _cacheService = cacheService;
@@ -38,12 +42,24 @@ namespace BookReader.Core.Business
             _eventPublisher = eventPublisher;
             _mapper = mapper;
             _translationRepository = translationRepository;
+            _storageService = storageService;
         }
 
         public async Task<ServiceResult<LearningWordsExportResultDTO>> ExportUserLearningWordsAsync(CancellationToken token)
         {
             var words = await _learningRepository.GetLearningWordsWithValues(UserId, token);
-            using var stream = _excelService.ExportLearningWords(words);
+            var exportData = words.Select(w=> {
+
+                return new LearningWordModelDTO
+                {
+                    Id = w.Id,
+                    UserId = w.UserId,
+                    TranslationId = w.TranslationId,
+                    Source = w.Translation.SourceWord,
+                    Meanings = _mapper.Map<List<WordMeaningDTO>>(w.Translation.Meanings)
+                };
+            }).ToList();
+            using var stream = _excelService.ExportLearningWords(exportData);
             using var resultStream = new MemoryStream();
             stream.CopyTo(resultStream);
             var result = new LearningWordsExportResultDTO(resultStream.ToArray());
@@ -53,9 +69,21 @@ namespace BookReader.Core.Business
         public async Task<ServiceResult<bool>> ImportUserLearningWordsAsync(Stream fileStream,
             CancellationToken token)
         {
-            //Will be good if I send file to blob and then send event  and then AiLearningProcessor will process it 
-            return ServiceResult<bool>.Failure("Implement sending event to AiLearningProcessor");
-          
+            var storageImportWordsPath = _config["Storage:ImportWordsPath"] ??
+                   throw new Exception("Storage:ImportWordsPath is not configured");
+            var fileName = Path.Combine(UserId.ToString(), $"import-{DateTime.UtcNow}");
+            var savingResult = await _storageService.SaveImportWordsFileToStorageAsync(storageImportWordsPath,
+                fileStream,
+                fileName,
+                token);
+            if (savingResult.Success)
+            {
+                //var fullPath = Path.Combine(storageImportWordsPath, fileName);
+                await _eventPublisher.PublishAsync("import-learning-words", new AiImportWordsEvent(UserId, fileName),
+                        CorrelationId, token);
+            }
+           
+            return ServiceResult<bool>.Success(true);
         }
 
         public async Task<ServiceResult<bool>> DeleteUserLearningWordAsync(int learningWordId, CancellationToken token)
@@ -76,14 +104,21 @@ namespace BookReader.Core.Business
             CancellationToken token)
         {
             var cachekey = CacheExtensions.BuildCacheLearningWordsKey(UserId);
-            var data = await _cacheService.GetAsync<List<LearningWordModelDTO>>(cachekey);
+            var data = await _cacheService.GetAsync<List<LearningWordViewModelDTO>>(cachekey);
             if (data.IsNullOrEmpty())
             {
-                data = await _learningRepository.GetLearningWordsWithValues(UserId, token);
+                var dbData = await _learningRepository.GetLearningWordsWithValues(UserId, token);
+                data = dbData.Select(w => {
+                    var example = w.Translation.Meanings.FirstOrDefault()?.Examples.FirstOrDefault();
+                    var exampleText = example?.Sentence ?? string.Empty;
+                    var exampleTranslation = example?.TranslationValue ?? string.Empty;
+                    return new LearningWordViewModelDTO(w.Translation.SourceWord, w.Translation.WordTranslation, exampleText, exampleTranslation);
+                }
+               ).ToList();
                 await _cacheService.SetAsync(cachekey, data);
             }
 
-            var paginated = data?.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList() ?? new List<LearningWordModelDTO>();
+            var paginated = data?.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList() ?? new List<LearningWordViewModelDTO>();
             var totalPages = (int)Math.Ceiling((double)(data?.Count ?? 0) / pageSize);
             var totalCount = data?.Count ?? 0;
             var response = new LearningWordsResultDTO(totalPages, totalCount, paginated);
@@ -102,8 +137,13 @@ namespace BookReader.Core.Business
                 TranslationId = translation.Id
             };
             await _learningRepository.AddAsync(newLearningModel, token);
-
-            await _eventPublisher.PublishAsync("ai-learning-processing", new AiLearningWordEvent(newLearningModel.Id, SourceLanguage, TargetLanguage), CorrelationId, token);
+            if (!translation.IsLearningDataAvailable)
+            {
+                await _eventPublisher.PublishAsync("ai-learning-processing",
+                    new AiLearningWordEvent(newLearningModel.Id, SourceLanguage, TargetLanguage),
+                    CorrelationId,
+                    token);
+            }
             return ServiceResult<bool>.Success(true);
         }
     }

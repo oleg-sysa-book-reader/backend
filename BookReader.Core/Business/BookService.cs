@@ -58,11 +58,12 @@ namespace BookReader.Core.Services
 
                     return ServiceResult<UploadBookResultDTO>.Failure(message);
                 }
-                var storageRootPath = _config["Storage:BooksPath"] ?? string.Empty;
+                var storageRootPath = _config["Storage:BooksPath"] ??
+                    throw new Exception("Storage:BooksPath is not configured");
+
                 var savingResult = await _storageService.SaveBookToStorageAsync(storageRootPath,
                     stream,
-                    details.FileName,
-                    details.UserId, token);
+                    details.FileName, token);
                 if (savingResult.Status == BookStatus.Failed)
                 {
                     _logger.LogError(
@@ -108,7 +109,7 @@ namespace BookReader.Core.Services
             }
             catch (Exception e)
             {
-                await _storageService.DeleteBookFromStorage(details.UserId, details.FileName);
+                await _storageService.DeleteBookFromStorage(details.FileName);
                 var message = $"Failed to upload book file. Exception: {e.Message}";
                 _logger.LogError(message);
                 await _eventPublisher.PublishAsync("book-notifications", new BookNotificationEvent(details.UserId,

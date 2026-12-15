@@ -50,7 +50,8 @@ namespace BookReader.Infrastructure.Services.Translations
                         TargetLang = targetLang,
                         SourceWord = input,
                         CreatedAt = DateTime.UtcNow,
-                        WordTranslation = translatedValue
+                        WordTranslation = translatedValue,
+                        IsLearningDataAvailable = false
                     };
                     await _translationRespository.AddTranslationAsync(translationEntity, token);
                 }

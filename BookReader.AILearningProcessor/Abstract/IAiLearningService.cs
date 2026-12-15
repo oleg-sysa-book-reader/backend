@@ -9,7 +9,10 @@ namespace BookReader.AILearningProcessor.Abstract
             string targetLang,
             string? correlationId,
             CancellationToken token);
-        Task<ServiceResult<bool>> ImportUserLearningWordsAsync(string blobFileName,
+
+        Task<ServiceResult<bool>> ImportUserLearningWordsAsync(int userId,
+            string blobFileName,
+            string? correlationId,
             CancellationToken token);
     }
 }

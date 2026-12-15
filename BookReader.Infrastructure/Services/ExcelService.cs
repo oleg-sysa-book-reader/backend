@@ -53,7 +53,7 @@ public sealed class ExcelService : IExcelService
                         .Select(synonym => synonym.Source)
                         .Where(synonym => !string.IsNullOrWhiteSpace(synonym)));
 
-                    worksheet.Cell(row, 1).Value = string.Empty;
+                    worksheet.Cell(row, 1).Value = word.Source;
                     worksheet.Cell(row, 2).Value = meaning.WordTranslation;
                     worksheet.Cell(row, 3).Value = example?.Source ?? string.Empty;
                     worksheet.Cell(row, 4).Value = example?.Translation ?? string.Empty;

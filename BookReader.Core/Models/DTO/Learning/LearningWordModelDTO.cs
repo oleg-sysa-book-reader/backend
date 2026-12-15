@@ -7,6 +7,7 @@ namespace BookReader.Core.Models.DTO.Learning
         public int Id { get; set; }
         public int TranslationId { get; set; }
         public int UserId { get; set; }
+        public required string Source { get; set; }
         public List<WordMeaningDTO> Meanings { get; set; } = new List<WordMeaningDTO>();
     }
 }

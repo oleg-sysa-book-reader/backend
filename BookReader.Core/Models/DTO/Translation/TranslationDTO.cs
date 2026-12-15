@@ -7,6 +7,7 @@ namespace BookReader.Core.Models.DTO.Translation
         public required string TargetLang { get; set; }
         public required string SourceWord { get; set; }
         public required string WordTranslation { get; set; }
+        public required bool IsLearningDataAvailable { get; set; }
         public DateTime CreatedAt { get; set; }
         public List<WordMeaningDTO> Meanings { get; set; } = [];
     }

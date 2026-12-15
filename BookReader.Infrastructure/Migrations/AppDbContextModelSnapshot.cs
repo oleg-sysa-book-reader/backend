@@ -185,6 +185,9 @@ namespace BookReader.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsLearningDataAvailable")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("SourceLang")
                         .IsRequired()
                         .HasMaxLength(5)

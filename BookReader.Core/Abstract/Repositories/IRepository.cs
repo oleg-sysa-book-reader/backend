@@ -11,6 +11,17 @@ namespace BookReader.Core.Abstract.Repositories
             CancellationToken token = default,
             bool enforceSave = true)
             where T : class;
+        Task AddRangeAsync<T>(
+            IEnumerable<T> entities,
+            CancellationToken token = default,
+            bool enforceSave = true)
+            where T : class;
+
+        Task UpdateRangeAsync<T>(
+            IEnumerable<T> entities,
+            CancellationToken token = default,
+            bool enforceSave = true)
+            where T : class;
 
         Task DeleteAsync<T>(
             int id,

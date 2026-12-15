@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BookReader.Core.Abstract.Services.AI;
+using BookReader.Core.Models.DTO.Translation;
 
 namespace BookReader.Infrastructure.Services.Translations.Providers
 {
@@ -35,7 +36,8 @@ namespace BookReader.Infrastructure.Services.Translations.Providers
                     }
                 },
                 temperature = 0.2,
-                max_completion_tokens = 4000
+                max_completion_tokens = 10000,
+                reasoning_effort = "low"
             });
 
             using var response = await _httpClient.SendAsync(request, token);
@@ -57,17 +59,16 @@ namespace BookReader.Infrastructure.Services.Translations.Providers
             if (string.IsNullOrEmpty(output))
                 throw new InvalidOperationException("AI API returned empty content.");
 
-            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(output));
-            var desializedMeanings = await JsonSerializer.DeserializeAsync<T>(stream,
-                new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+            var desialized = JsonSerializer.Deserialize<T>(output, options);
 
-            if (desializedMeanings == null)
+            if (desialized == null)
                 throw new InvalidOperationException("Failed to deserialize AI API response.");
 
-            return desializedMeanings;
+            return desialized;
         }
     }
 }

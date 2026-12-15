@@ -1,9 +1,13 @@
 using AutoMapper;
 using BookReader.AILearningProcessor.Abstract;
+using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
+using BookReader.Core.Abstract.Services;
 using BookReader.Core.Abstract.Services.AI;
-using BookReader.Core.Abstract.Services.Translations;
 using BookReader.Core.Business;
+using BookReader.Core.Enums;
+using BookReader.Core.Events;
+using BookReader.Core.Extensions;
 using BookReader.Core.Models;
 using BookReader.Core.Models.DTO.Translation;
 using BookReader.Core.Models.Entities;
@@ -20,20 +24,27 @@ namespace BookReader.AILearningProcessor.Services
         private readonly IAIProvider _aiProvider;
         private readonly IMapper _mapper;
         private readonly ITranslationProviderConfiguration _translationProviderConfiguration;
+        private readonly IStorageService _storageService;
+        private readonly IExcelService _excelService;
+        private readonly IEventPublisher _eventPublisher;
+        private const int AiChunkSize = 1;
+        private static readonly TimeSpan AiCallDelay = TimeSpan.FromSeconds(5);
 
         public AiLearningService(
             ITranslationRepository translationRepository,
             IWordMeaningRepository wordMeaningRepository,
-            ITranslationService translationService,
             ILearningRepository learningRepository,
             IConfiguration config,
             ILogger<AiLearningService> logger,
-            IAIProvider translationProvider,
             IHttpContextAccessor httpContextAccessor,
             IPromptProvider promptProvider,
             IAIProvider aiProvider,
             IMapper mapper,
-            ITranslationProviderConfiguration translationProviderConfiguration) : base(config, logger, httpContextAccessor)
+            IStorageService storageService,
+            IExcelService excelService,
+            IEventPublisher eventPublisher,
+            ITranslationProviderConfiguration translationProviderConfiguration)
+            : base(config, logger, httpContextAccessor)
         {
 
             _translationRepository = translationRepository;
@@ -43,70 +54,141 @@ namespace BookReader.AILearningProcessor.Services
             _aiProvider = aiProvider;
             _mapper = mapper;
             _wordMeaningRepository = wordMeaningRepository;
+            _storageService = storageService;
+            _excelService = excelService;
+            _eventPublisher = eventPublisher;
         }
 
-        public async Task<ServiceResult<bool>> ImportUserLearningWordsAsync(string blobFileName,
-            CancellationToken token)
+        public async Task<ServiceResult<bool>> ImportUserLearningWordsAsync(
+            int userId, string blobFileName, string? correlationId, CancellationToken token)
         {
-            return ServiceResult<bool>.Failure("Awaiting recheck logic");
-            //try
-            //{
-            //    var words = _excelService.ReadLearningWords(stream)
-            //        .Select(word => word.Trim())
-            //        .Where(word => !string.IsNullOrWhiteSpace(word))
-            //        .Distinct(StringComparer.OrdinalIgnoreCase)
-            //        .ToList();
+            try
+            {
+                var words = await ReadWordsAsync(blobFileName, token);
+                if (words.Count == 0)
+                    return ServiceResult<bool>.Failure("Can not parse words for import");
 
-            //    if (words.Count == 0)
-            //        return ServiceResult<bool>.Failure("Can not parse words for import");
+                var translations = await GetOrCreateTranslationsAsync(words, token);
 
-            //    var sourceLang = _config["Translation:SourceLang"]!;
-            //    var targetLang = _config["Translation:TargetLang"]!;
-            //    var duplicateCleanedList = words.GroupBy(w => w.ToLowerInvariant())
-            //        .Select(g => g.First())
-            //        .ToList();
+                var learnedIds = (await _learningRepository.GetLearningWords(userId, token))
+                    .Select(lw => lw.TranslationId)
+                    .ToHashSet();
+                var toLearn = translations.Where(t => !learnedIds.Contains(t.Id)).ToList();
 
-            //    var existingTranslations = await _translationRepository.GetAllTranslationsByValuesAsync(duplicateCleanedList, token);
-            //    var existingTranslationsSet = existingTranslations.Select(t => t.SourceWord).ToHashSet();
-            //    var wordsForTranslate = duplicateCleanedList.Except(existingTranslationsSet, StringComparer.OrdinalIgnoreCase).ToList();
-            //    var translatedWordsResult = await _translationService.TranslateBatchAsync(wordsForTranslate, token);
-            //    var allTranlations = existingTranslations.Union(translatedWordsResult.Data!).ToDictionary(t => t.SourceWord);
-            //    var userVocabulary = await _learningRepository.GetLearningWordsWithValues(userId, token);
-            //    var vocabularySet = userVocabulary.Select(v => v.SourceValue).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            //    var newWordsForLearning = new List<LearningWord>();
-            //    foreach (var word in duplicateCleanedList)
-            //    {
-            //        if (vocabularySet.Contains(word) || !allTranlations.TryGetValue(word, out var toAdd))
-            //            continue;
+                var needMeanings = toLearn.Where(t => !t.IsLearningDataAvailable).ToList();
+                var generated = await GenerateMeaningsAsync(needMeanings, token);
 
-            //        newWordsForLearning.Add(new LearningWord()
-            //        {
-            //            UserId = userId,
-            //            TranslationId = toAdd.Id
-            //        });
-            //    }
+                var meaningsToAdd = new List<WordMeaning>();
+                foreach (var t in needMeanings)
+                {
+                    if (!generated.TryGetValue(t.SourceWord, out var dtos) || dtos is null) continue;
 
-            //    await _learningRepository.AddWordsBatchAsync(newWordsForLearning, token, false);
-            //    await _learningRepository.SaveChangesAsync(token);
-            //    var updatedListToLearn = await _learningRepository.GetLearningWordsWithValues(userId, token);
-            //    var cachekey = CacheExtensions.BuildCacheLearningWordsKey(userId);
-            //    await _cacheService.SetAsync(cachekey, updatedListToLearn);
-            //    await _eventPublisher.PublishAsync("excel-notifications",
-            //            new ExcelImportNotificationEvent(userId, ExcelImportStatus.Success),
-            //            CorrelationId,
-            //            token);
-            //    return ServiceResult<bool>.Success(true);
-            //}
-            //catch (Exception e)
-            //{
-            //    var message = "Failed to import words";
-            //    await _eventPublisher.PublishAsync("excel-notifications",
-            //         new ExcelImportNotificationEvent(userId, ExcelImportStatus.Error, message),
-            //         CorrelationId,
-            //         token);
-            //    _logger.LogError(e, message, userId);
-            //    return ServiceResult<bool>.Failure(message);
-            //}
+                    meaningsToAdd.AddRange(dtos.Select(dto =>
+                    {
+                        var entity = _mapper.Map<WordMeaning>(dto);
+                        entity.TranslationId = t.Id;
+                        return entity;
+                    }));
+                    t.IsLearningDataAvailable = true;
+                    t.WordTranslation = dtos.FirstOrDefault()?.WordTranslation ?? string.Empty;
+                }
+
+                var learningWords = toLearn
+                    .Select(t => new LearningWord { UserId = userId, TranslationId = t.Id })
+                    .ToList();
+
+                await _wordMeaningRepository.AddBatchAsync(meaningsToAdd, token, false);
+                await _translationRepository.UpdateRangeAsync(needMeanings.Where(t => t.IsLearningDataAvailable), token, false);
+                await _learningRepository.AddWordsBatchAsync(learningWords, token, false);
+                await _learningRepository.SaveChangesAsync(token);
+                await _storageService.DeleteLearningWordsFilesFromStorage(userId, token);
+                await _eventPublisher.PublishAsync("excel-notifications",
+                    new ExcelImportNotificationEvent(userId, ExcelImportStatus.Success),
+                    correlationId, token);
+
+                return ServiceResult<bool>.Success(true);
+            }
+            catch (Exception e)
+            {
+                var message = $"Failed to import words. Message: {e.Message}";
+                _logger.LogError(e, "Failed to import words for user {UserId}", userId);
+                await _eventPublisher.PublishAsync("excel-notifications",
+                    new ExcelImportNotificationEvent(userId, ExcelImportStatus.Error, message),
+                    correlationId, token);
+                return ServiceResult<bool>.Failure(message);
+            }
+        }
+
+        private async Task<List<string>> ReadWordsAsync(string blobFileName, CancellationToken token)
+        {
+            using var stream = await _storageService.GetImportWordsFileAsync(blobFileName, token);
+            return _excelService.ReadLearningWords(stream)
+                .Select(w => w.Trim())
+                .Where(w => !string.IsNullOrWhiteSpace(w))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private async Task<List<Translation>> GetOrCreateTranslationsAsync(
+            List<string> words, CancellationToken token)
+        {
+            var sourceLang = _config["Translation:SourceLang"]!;
+            var targetLang = _config["Translation:TargetLang"]!;
+
+            var existing = await _translationRepository.GetAllTranslationsByValuesAsync(words, token);
+            var map = existing
+                .GroupBy(t => t.SourceWord, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var toAdd = words
+                .Where(w => !map.ContainsKey(w))
+                .Select(w => new Translation
+                {
+                    SourceWord = w,
+                    SourceLang = sourceLang,
+                    TargetLang = targetLang,
+                    CreatedAt = DateTime.UtcNow,
+                    IsLearningDataAvailable = false,
+                    WordTranslation = string.Empty
+                })
+                .ToList();
+
+            if (toAdd.Count > 0)
+                await _translationRepository.AddTranslationBatchAsync(toAdd, token); 
+
+            return existing.Concat(toAdd).ToList();
+        }
+
+        private async Task<Dictionary<string, List<WordMeaningDTO>>> GenerateMeaningsAsync(
+            IReadOnlyCollection<Translation> translations, CancellationToken token)
+        {
+            var result = new Dictionary<string, List<WordMeaningDTO>>(StringComparer.OrdinalIgnoreCase);
+            if (translations.Count == 0) return result;
+
+            var settings = _translationProviderConfiguration.GetActiveSettings();
+            var sourceLang = _config["Translation:SourceLang"]!;
+            var targetLang = _config["Translation:TargetLang"]!;
+
+            var chunks = translations.Select(t => t.SourceWord).Chunk(AiChunkSize).ToList();
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                var wordsLine = string.Join(",", chunks[i]);
+                var prompt = await _promptProvider.GetPromptAsync("LearningWordsList",
+                    settings.PromptVersion,
+                    p => p.Replace("{{words}}", wordsLine)
+                          .Replace("{{sourceLanguage}}", sourceLang)
+                          .Replace("{{targetLanguage}}", targetLang),
+                    token);
+
+                var res = await _aiProvider.GenerateAsync<Dictionary<string, List<WordMeaningDTO>>>(prompt, token);
+                if (res is not null)
+                    foreach (var (key, value) in res)
+                        result[key] = value;
+
+                if (i < chunks.Count - 1)
+                    await Task.Delay(AiCallDelay, token);
+            }
+            return result;
         }
 
         public async Task<ServiceResult<bool>> BuildLearningData(int learningId,
@@ -123,9 +205,6 @@ namespace BookReader.AILearningProcessor.Services
                     throw new InvalidOperationException($"Translation for id '{learningModel.TranslationId}' not found in the database.");
 
                 var settings = _translationProviderConfiguration.GetActiveSettings();
-               
-                
-
                 var prompt = await _promptProvider.GetPromptAsync("LearningModel",
                     settings.PromptVersion,
                     (p) =>
@@ -143,7 +222,7 @@ namespace BookReader.AILearningProcessor.Services
                     meaning.TranslationId = translation.Id;
                     toAdd.Add(_mapper.Map<WordMeaning>(meaning));
                 }
-
+                translation.IsLearningDataAvailable = true;
                 await _wordMeaningRepository.AddBatchAsync(toAdd, token, false);
                 await _wordMeaningRepository.SaveChangesAsync(token);
                 return ServiceResult<bool>.Success(true);
