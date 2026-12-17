@@ -94,7 +94,7 @@ namespace BookReader.AILearningProcessor.Services
                 }
 
                 var learningWords = toLearn
-                    .Select(t => new LearningWord { UserId = userId, TranslationId = t.Id })
+                    .Select(t => new LearningWord { UserId = userId, TranslationId = t.Id, CreatedAt = DateTime.UtcNow })
                     .ToList();
 
                 await _wordMeaningRepository.AddBatchAsync(meaningsToAdd, token, false);

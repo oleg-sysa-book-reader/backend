@@ -33,21 +33,19 @@ namespace BookReader.Infrastructure.Services.Translations
         {
             try
             {
-                var sourceLang = _config["Translation:SourceLang"]!;
-                var targetLang = _config["Translation:TargetLang"]!;
-                var translationKey = input.BuildCacheTranslationKey(sourceLang, targetLang);
+                var translationKey = input.BuildCacheTranslationKey(SourceLanguage, TargetLanguage);
                 var cachedTranslation = await _cacheService.GetAsync<string>(translationKey);
                 if (!string.IsNullOrEmpty(cachedTranslation))
                     return ServiceResult<string>.Success(cachedTranslation);
 
-                var translationEntity = await _translationRespository.GetAsync(sourceLang, targetLang, input, token);
+                var translationEntity = await _translationRespository.GetAsync(SourceLanguage, TargetLanguage, input, token);
                 if (translationEntity == null)
                 {
                     var translatedValue = await _translationProvider.TranslateWordAsync(input, sentenceContext, token);
                     translationEntity = new Translation()
                     {
-                        SourceLang = sourceLang,
-                        TargetLang = targetLang,
+                        SourceLang = SourceLanguage,
+                        TargetLang = TargetLanguage,
                         SourceWord = input,
                         CreatedAt = DateTime.UtcNow,
                         WordTranslation = translatedValue,

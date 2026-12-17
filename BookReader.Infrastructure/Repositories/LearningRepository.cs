@@ -35,6 +35,37 @@ namespace BookReader.Infrastructure.Repositories
             return true;
         }
 
+        public async Task<LearningWord> GetLearningModelByIdAsync(int userId, int id, CancellationToken token)
+        {
+            var entity = await _context
+                .Set<LearningWord>()
+                .Include(lw => lw.Translation)
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Examples)
+                .Include(lw => lw.Translation)
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Synonyms)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(lw => lw.Id == id && lw.UserId == userId, token);
+
+            if (entity == null)
+            {
+                throw new KeyNotFoundException(
+                    $"LearningWord with id {id} not found.");
+            }
+
+            return entity;
+        }
+
+        public async Task<int?> GetLatestLearningWordIdAsync(int userId, CancellationToken token)
+        {
+            return await _context.LearningWords
+                .Where(word => word.UserId == userId)
+                .OrderByDescending(word => word.Id)
+                .Select(word => (int?)word.Id)
+                .FirstOrDefaultAsync(token);
+        }
+
         public async Task<List<LearningWord>> GetLearningWords(int userId, CancellationToken token, int? translationId = null) =>
             await _context.LearningWords
                 .Where(lw => lw.UserId == userId && (translationId == null || translationId == lw.TranslationId))
@@ -42,12 +73,15 @@ namespace BookReader.Infrastructure.Repositories
 
         public async Task<List<LearningWord>> GetLearningWordsWithValues(int userId, CancellationToken token, int? translationId = null)
         {
-            return await _context.LearningWords
+            return await _context.Set<LearningWord>()
                 .Include(lw => lw.Translation)
-                    .ThenInclude(t => t.Meanings)
-                        .ThenInclude(m => m.Examples)
-                .Where(lw => lw.UserId == userId &&
-                             (translationId == null || translationId == lw.TranslationId))
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Examples)
+                .Include(lw => lw.Translation)
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Synonyms)
+                .AsSplitQuery()
+                .Where(lw => lw.UserId == userId)
                 .ToListAsync(token);
         }
 

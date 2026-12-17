@@ -7,20 +7,17 @@ namespace BookReader.API.Controllers
 {
     public abstract class BaseAPIController : ControllerBase
     {
-        protected IActionResult GenerateResponse<T>(int code, ServiceResult<T>? result = null)
+        protected IActionResult GenerateResponse<T>(ServiceResult<T> result, int? code = null)
         {
-            if (result == null)
-                result = ServiceResult<T>.Failure("Something went wrong. Service result is null");
-            var isSuccess = string.IsNullOrEmpty(result.Error);
             var response = new ApiResponse<T>()
             {
                 Data = result.Data,
-                Code = code,
-                Success = isSuccess,
+                Code = code ?? (result.IsFailure ? StatusCodes.Status400BadRequest : StatusCodes.Status200OK),
+                Success = result.IsSuccess, 
                 ErrorMessage = result.Error
             };
 
-            return StatusCode(code, response);
+            return StatusCode(response.Code, response);
         }
 
         protected int UserId

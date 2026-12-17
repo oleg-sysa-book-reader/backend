@@ -39,7 +39,7 @@ namespace BookReader.API.Controllers
             var statusCode = tokenResult.IsSuccess ?
                 StatusCodes.Status201Created :
                 StatusCodes.Status409Conflict;
-            return GenerateResponse(statusCode, tokenResult);
+            return GenerateResponse(tokenResult, statusCode);
         }
 
         [HttpPost("login")]
@@ -49,12 +49,11 @@ namespace BookReader.API.Controllers
             if (tokenResult.IsSuccess)
             {
                 Response.SetTokenCookie(_environment, tokenResult.Data!);
-                //tokenResult.Data = "success";
             }
             var statusCode = tokenResult.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status401Unauthorized;
-            return GenerateResponse(statusCode, tokenResult);
+            return GenerateResponse(tokenResult, statusCode);
         }
 
         [HttpPost("logout")]

@@ -4,7 +4,7 @@ namespace BookReader.Core.Models.DTO.Learning
 {
     public class LearningWordModelDTO
     {
-        public int Id { get; set; }
+        public int LearningId { get; set; }
         public int TranslationId { get; set; }
         public int UserId { get; set; }
         public required string Source { get; set; }

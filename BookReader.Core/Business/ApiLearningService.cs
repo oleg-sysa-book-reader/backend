@@ -3,13 +3,13 @@ using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Abstract.Services.Translations;
-using BookReader.Core.Enums;
 using BookReader.Core.Events;
 using BookReader.Core.Extensions;
 using BookReader.Core.Models;
 using BookReader.Core.Models.DTO.Learning;
 using BookReader.Core.Models.DTO.Translation;
 using BookReader.Core.Models.Entities;
+using BookReader.Infrastructure.Services.Translations.Providers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -24,6 +24,7 @@ namespace BookReader.Core.Business
         private readonly IEventPublisher _eventPublisher;
         private readonly IMapper _mapper;
         private readonly IStorageService _storageService;
+        private readonly ITranslationProvider _translationProvider;
 
         public ApiLearningService(ICacheService cacheService,
             ILearningRepository learningRepository,
@@ -34,6 +35,7 @@ namespace BookReader.Core.Business
             IHttpContextAccessor httpContextAccessor,
             ITranslationRepository translationRepository,
             IStorageService storageService,
+            ITranslationProvider translationProvider,
             IMapper mapper) : base(config, logger, httpContextAccessor)
         {
             _cacheService = cacheService;
@@ -43,6 +45,7 @@ namespace BookReader.Core.Business
             _mapper = mapper;
             _translationRepository = translationRepository;
             _storageService = storageService;
+            _translationProvider = translationProvider;
         }
 
         public async Task<ServiceResult<LearningWordsExportResultDTO>> ExportUserLearningWordsAsync(CancellationToken token)
@@ -52,7 +55,7 @@ namespace BookReader.Core.Business
 
                 return new LearningWordModelDTO
                 {
-                    Id = w.Id,
+                    LearningId = w.Id,
                     UserId = w.UserId,
                     TranslationId = w.TranslationId,
                     Source = w.Translation.SourceWord,
@@ -78,7 +81,6 @@ namespace BookReader.Core.Business
                 token);
             if (savingResult.Success)
             {
-                //var fullPath = Path.Combine(storageImportWordsPath, fileName);
                 await _eventPublisher.PublishAsync("import-learning-words", new AiImportWordsEvent(UserId, fileName),
                         CorrelationId, token);
             }
@@ -99,31 +101,7 @@ namespace BookReader.Core.Business
             return ServiceResult<bool>.Success(true);
         }
 
-        public async Task<ServiceResult<LearningWordsResultDTO>> GetUserVocabulary(int pageSize,
-            int pageNumber,
-            CancellationToken token)
-        {
-            var cachekey = CacheExtensions.BuildCacheLearningWordsKey(UserId);
-            var data = await _cacheService.GetAsync<List<LearningWordViewModelDTO>>(cachekey);
-            if (data.IsNullOrEmpty())
-            {
-                var dbData = await _learningRepository.GetLearningWordsWithValues(UserId, token);
-                data = dbData.Select(w => {
-                    var example = w.Translation.Meanings.FirstOrDefault()?.Examples.FirstOrDefault();
-                    var exampleText = example?.Sentence ?? string.Empty;
-                    var exampleTranslation = example?.TranslationValue ?? string.Empty;
-                    return new LearningWordViewModelDTO(w.Translation.SourceWord, w.Translation.WordTranslation, exampleText, exampleTranslation);
-                }
-               ).ToList();
-                await _cacheService.SetAsync(cachekey, data);
-            }
-
-            var paginated = data?.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList() ?? new List<LearningWordViewModelDTO>();
-            var totalPages = (int)Math.Ceiling((double)(data?.Count ?? 0) / pageSize);
-            var totalCount = data?.Count ?? 0;
-            var response = new LearningWordsResultDTO(totalPages, totalCount, paginated);
-            return ServiceResult<LearningWordsResultDTO>.Success(response);
-        }
+       
 
         public async Task<ServiceResult<bool>> LearnWordAsync(string word, CancellationToken token)
         {
@@ -131,10 +109,15 @@ namespace BookReader.Core.Business
             if(translation == null)
                 throw new Exception($"Translation for word '{word}' not found in the database.");
 
+            var learningModel = await _learningRepository.GetLearningWords(UserId, token, translation.Id);
+            if (!learningModel.IsNullOrEmpty())
+                return ServiceResult<bool>.Success(true);
+
             var newLearningModel = new LearningWord
             {
                 UserId = UserId,
-                TranslationId = translation.Id
+                TranslationId = translation.Id,
+                CreatedAt = DateTime.UtcNow
             };
             await _learningRepository.AddAsync(newLearningModel, token);
             if (!translation.IsLearningDataAvailable)
@@ -145,6 +128,121 @@ namespace BookReader.Core.Business
                     token);
             }
             return ServiceResult<bool>.Success(true);
+        }
+
+        public async Task<ServiceResult<LearningWordsResultDTO>> GetUserVocabulary(int pageSize,
+           int pageNumber,
+           CancellationToken token)
+        {
+            var cachekey = CacheExtensions.BuildCacheLearningWordsKey(UserId);
+            var cached = await _cacheService.GetAsync<List<LearningWord>>(cachekey);
+            var res = new List<LearningWordViewModelDTO>();
+            if (cached.IsNullOrEmpty())
+            {
+                cached = await _learningRepository.GetLearningWordsWithValues(UserId, token);
+                if (!cached.IsNullOrEmpty())
+                    cached = cached.OrderBy(lw => lw.CreatedAt).ToList();
+                await _cacheService.SetAsync(cachekey, cached);
+            }
+
+            res = cached.Select(w => {
+                var example = w.Translation.Meanings.FirstOrDefault()?.Examples.FirstOrDefault();
+                var exampleText = example?.Sentence ?? string.Empty;
+                var exampleTranslation = example?.TranslationValue ?? string.Empty;
+                return new LearningWordViewModelDTO(
+                    w.Id,
+                    w.Translation.SourceWord,
+                    w.Translation.WordTranslation,
+                    exampleText,
+                    exampleTranslation);
+            }
+              ).ToList();
+
+            var paginated = res?.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList() ?? new List<LearningWordViewModelDTO>();
+            var totalPages = (int)Math.Ceiling((double)(res?.Count ?? 0) / pageSize);
+            var totalCount = res?.Count ?? 0;
+            var response = new LearningWordsResultDTO(totalPages, totalCount, paginated);
+            return ServiceResult<LearningWordsResultDTO>.Success(response);
+        }
+
+        public async Task<ServiceResult<LearningWordModelDTO>> GetLearningModelAsync(int learningId, CancellationToken token)
+        {
+            var cachekey = CacheExtensions.BuildCacheLearningWordsKey(UserId);
+            var cachedList = await _cacheService.GetAsync<List<LearningWord>>(cachekey);
+            LearningWord? entity;
+            if (cachedList.IsNullOrEmpty())
+            {
+                entity = await _learningRepository.GetLearningModelByIdAsync(UserId, learningId, token);
+            }
+            else {
+                entity = cachedList.FirstOrDefault(w => w.Id == learningId);
+            }
+           if(entity == null)
+                return ServiceResult<LearningWordModelDTO>.Failure("Learning word was not found.");
+
+            var responseModel = new LearningWordModelDTO() {
+                LearningId = learningId,
+                UserId = entity.UserId,
+                Source = entity.Translation.SourceWord,
+                Meanings = _mapper.Map<List<WordMeaningDTO>>(entity.Translation.Meanings),
+                TranslationId = entity.TranslationId
+            };
+            return ServiceResult<LearningWordModelDTO>.Success(responseModel);
+        }
+
+        public async Task<ServiceResult<LearningModeResponseDTO>> GetOrderedLearningModelAsync(CancellationToken token, int index = 0)
+        {
+            var cachekey = CacheExtensions.BuildCacheLearningWordsKey(UserId);
+            var cached = await _cacheService.GetAsync<List<LearningWord>>(cachekey);
+            if (cached.IsNullOrEmpty())
+            {
+                cached = await _learningRepository.GetLearningWordsWithValues(UserId, token);
+                if(!cached.IsNullOrEmpty())
+                    cached = cached.OrderBy(lw => lw.CreatedAt).ToList();
+                await _cacheService.SetAsync(cachekey, cached);
+            }
+
+            if(cached.IsNullOrEmpty())
+                return ServiceResult<LearningModeResponseDTO>.Failure("There are no learning words.");
+
+            var entity = cached.ElementAtOrDefault(index);
+            if(entity == null)
+                throw new Exception($"Learning word at index {index} was not found in the cache.");
+
+            var model = new LearningModeResponseDTO()
+            {
+                Count = cached.Count,
+                Model = new LearningWordModelDTO()
+                {
+                    LearningId = entity.Id,
+                    Source = entity.Translation.SourceWord,
+                    TranslationId = entity.TranslationId,
+                    UserId = entity.UserId,
+                    Meanings = _mapper.Map<List<WordMeaningDTO>>(entity.Translation?.Meanings.ToList() ?? new List<WordMeaning>())
+                }
+            };
+                
+            return ServiceResult<LearningModeResponseDTO>.Success(model);
+        }
+
+        public async Task<ServiceResult<bool>> LearnNewWordAsync(string word, CancellationToken token)
+        {
+            var translation = await _translationRepository.GetAsync(SourceLanguage, TargetLanguage, word, token);
+            if (translation == null)
+            {
+                var translatedValue = await _translationProvider.TranslateWordAsync(word, string.Empty, token);
+                var newTranslationEntity = new Translation()
+                {
+                    SourceLang = SourceLanguage,
+                    TargetLang = TargetLanguage,
+                    SourceWord = word,
+                    CreatedAt = DateTime.UtcNow,
+                    WordTranslation = translatedValue,
+                    IsLearningDataAvailable = false
+                };
+                await _translationRepository.AddAsync(newTranslationEntity);
+            }
+                return await LearnWordAsync(word, token);
         }
     }
 }

@@ -10,6 +10,9 @@ namespace BookReader.Core.Abstract.Services.Translations
         Task<ServiceResult<LearningWordsExportResultDTO>> ExportUserLearningWordsAsync(CancellationToken token);
         Task<ServiceResult<bool>> ImportUserLearningWordsAsync(Stream fileStream, CancellationToken token);
         Task<ServiceResult<bool>> LearnWordAsync(string word, CancellationToken token);
+        Task<ServiceResult<bool>> LearnNewWordAsync(string word, CancellationToken token);
+        Task<ServiceResult<LearningWordModelDTO>> GetLearningModelAsync(int learningId, CancellationToken token);
+        Task<ServiceResult<LearningModeResponseDTO>> GetOrderedLearningModelAsync(CancellationToken token, int index = 0);
     
     }
 }

@@ -15,13 +15,17 @@ namespace BookReader.API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> AddToLearning([FromBody] string value, CancellationToken token)
+        public async Task<IActionResult> AddExistingToLearning([FromBody] string value, CancellationToken token)
         {
             var res = await _learningService.LearnWordAsync(value, token);
-            var code = res.IsSuccess ?
-                StatusCodes.Status200OK :
-                StatusCodes.Status400BadRequest;
-            return GenerateResponse(code, res);
+            return GenerateResponse(res);
+        }
+
+        [HttpPost("AddNewToLearning")]
+        public async Task<IActionResult> AddNewToLearning([FromBody] string value, CancellationToken token)
+        {
+            var res = await _learningService.LearnNewWordAsync(value, token);
+            return GenerateResponse(res);
         }
 
         [HttpDelete("{learningWordId:int}")]
@@ -31,17 +35,14 @@ namespace BookReader.API.Controllers
             var code = res.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status404NotFound;
-            return GenerateResponse(code, res);
+            return GenerateResponse(res, code);
         }
 
         [HttpGet]
         public async Task<IActionResult> GetUserVocabulary([FromQuery] BasePaginationRequest request, CancellationToken token)
         {
             var res = await _learningService.GetUserVocabulary(request.pageSize, request.pageNumber, token);
-            var code = res.IsSuccess ?
-                StatusCodes.Status200OK :
-                StatusCodes.Status400BadRequest;
-            return GenerateResponse(code, res);
+            return GenerateResponse(res);
         }
 
         [HttpPost("import")]
@@ -56,10 +57,7 @@ namespace BookReader.API.Controllers
 
             await using var stream = file.OpenReadStream();
             var res = await _learningService.ImportUserLearningWordsAsync(stream, token);
-            var code = res.IsSuccess ?
-                StatusCodes.Status200OK :
-                StatusCodes.Status400BadRequest;
-            return GenerateResponse(code, res);
+            return GenerateResponse(res);
         }
 
         [HttpGet("export")]
@@ -70,6 +68,20 @@ namespace BookReader.API.Controllers
                 res.Data!.result,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "learning-words.xlsx");
+        }
+
+        [HttpGet("learning-word")]
+        public async Task<IActionResult> GetLearningModel(int learningId, CancellationToken token)
+        {
+            var res = await _learningService.GetLearningModelAsync(learningId, token);
+            return GenerateResponse(res);
+        }
+
+        [HttpGet("learning-mode")]
+        public async Task<IActionResult> GetLatestLearningModel(CancellationToken token, int index)
+        {
+            var res = await _learningService.GetOrderedLearningModelAsync(token, index);
+            return GenerateResponse(res);
         }
     }
 }

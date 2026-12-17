@@ -9,7 +9,6 @@ using BookReader.Core.Enums;
 using BookReader.Core.Events;
 using BookReader.Core.Models;
 using BookReader.Core.Models.DTO.Books;
-using BookReader.Core.Models.DTO.Translation;
 using BookReader.Core.Models.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
