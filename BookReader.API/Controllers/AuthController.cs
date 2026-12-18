@@ -29,7 +29,13 @@ namespace BookReader.API.Controllers
         [HttpPost("register")]
         public async Task<IActionResult> Register(RegisterRequest request, CancellationToken token)
         {
-            var tokenResult = await _authService.RegisterAsync(request.Email, request.Password, token);
+            var tokenResult = await _authService.RegisterAsync(
+                request.Email,
+                request.Password,
+                request.Name,
+                request.PrimaryLanguage,
+                request.LearningLanguage,
+                token);
             if (tokenResult.IsSuccess)
             {
                 Response.SetTokenCookie(_environment, tokenResult.Data!);
@@ -69,12 +75,30 @@ namespace BookReader.API.Controllers
         }
 
         [HttpGet("google")]
-        public IActionResult GoogleLogin(string mode)
+        public IActionResult GoogleLogin(
+            string mode,
+            string? name,
+            string? primaryLanguage,
+            string? learningLanguage)
         {
             var properties = new AuthenticationProperties
             {
                 RedirectUri = $"/api/auth/google-callback-{mode}"
             };
+
+            if (mode == "register")
+            {
+                if (string.IsNullOrWhiteSpace(name)
+                    || string.IsNullOrWhiteSpace(primaryLanguage)
+                    || string.IsNullOrWhiteSpace(learningLanguage))
+                {
+                    return BadRequest("Registration profile is required");
+                }
+
+                properties.Items["name"] = name;
+                properties.Items["primaryLanguage"] = primaryLanguage;
+                properties.Items["learningLanguage"] = learningLanguage;
+            }
 
             return Challenge(properties, GoogleDefaults.AuthenticationScheme);
         }
@@ -116,7 +140,23 @@ namespace BookReader.API.Controllers
             if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(externalId))
                 return Unauthorized();
 
-            var res = await _authService.RegisterExternalAsync(email, externalId, token);
+            var name = result.Properties?.Items["name"];
+            var primaryLanguage = result.Properties?.Items["primaryLanguage"];
+            var learningLanguage = result.Properties?.Items["learningLanguage"];
+            if (string.IsNullOrWhiteSpace(name)
+                || string.IsNullOrWhiteSpace(primaryLanguage)
+                || string.IsNullOrWhiteSpace(learningLanguage))
+            {
+                return BadRequest("Registration profile is required");
+            }
+
+            var res = await _authService.RegisterExternalAsync(
+                email,
+                externalId,
+                name,
+                primaryLanguage,
+                learningLanguage,
+                token);
             if (res.IsSuccess)
             {
                 Response.SetTokenCookie(_environment, res.Data!);

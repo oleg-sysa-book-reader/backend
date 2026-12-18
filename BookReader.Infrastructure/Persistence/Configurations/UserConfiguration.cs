@@ -16,6 +16,10 @@ namespace BookReader.Infrastructure.Persistence.Configurations
                 .HasMaxLength(255)
                 .IsRequired();
 
+            builder.Property(x => x.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
             builder.HasIndex(x => x.Email)
                 .IsUnique();
 

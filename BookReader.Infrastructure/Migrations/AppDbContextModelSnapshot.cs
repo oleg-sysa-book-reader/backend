@@ -235,6 +235,11 @@ namespace BookReader.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
 
@@ -255,6 +260,29 @@ namespace BookReader.Infrastructure.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("CK_User_PasswordOrExternalId", "\"PasswordHash\" IS NOT NULL OR \"ExternalId\" IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.UserPreferences", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LearningLanguage")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("PrimaryLanguage")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("user_preferences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserPreferences_DifferentLanguages", "\"PrimaryLanguage\" <> \"LearningLanguage\"");
                         });
                 });
 
@@ -370,6 +398,17 @@ namespace BookReader.Infrastructure.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("BookReader.Core.Models.Entities.UserPreferences", b =>
+                {
+                    b.HasOne("BookReader.Core.Models.Entities.User", "User")
+                        .WithOne("Preferences")
+                        .HasForeignKey("BookReader.Core.Models.Entities.UserPreferences", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BookReader.Core.Models.Entities.WordExample", b =>
                 {
                     b.HasOne("BookReader.Core.Models.Entities.WordMeaning", "Meaning")
@@ -406,6 +445,11 @@ namespace BookReader.Infrastructure.Migrations
             modelBuilder.Entity("BookReader.Core.Models.Entities.Translation", b =>
                 {
                     b.Navigation("Meanings");
+                });
+
+            modelBuilder.Entity("BookReader.Core.Models.Entities.User", b =>
+                {
+                    b.Navigation("Preferences");
                 });
 
             modelBuilder.Entity("BookReader.Core.Models.Entities.WordMeaning", b =>

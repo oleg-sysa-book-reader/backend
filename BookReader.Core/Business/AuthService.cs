@@ -28,8 +28,23 @@ namespace BookReader.Core.Business
             _passwordHasher = hasher;
         }
 
-        public async Task<ServiceResult<string>> RegisterAsync(string email, string pass, CancellationToken token)
+        public async Task<ServiceResult<string>> RegisterAsync(
+            string email,
+            string pass,
+            string name,
+            string primaryLanguage,
+            string learningLanguage,
+            CancellationToken token)
         {
+            name = name.Trim();
+            if (!IsValidRegistrationProfile(
+                name,
+                primaryLanguage,
+                learningLanguage))
+            {
+                return ServiceResult<string>.Failure("Invalid registration profile");
+            }
+
             var exists = await _userRepository.GetAsync(email, token);
 
             if (exists != null)
@@ -38,7 +53,13 @@ namespace BookReader.Core.Business
             var user = new User
             {
                 Email = email,
-                RoleId = 1
+                Name = name,
+                RoleId = 1,
+                Preferences = new UserPreferences
+                {
+                    PrimaryLanguage = primaryLanguage,
+                    LearningLanguage = learningLanguage
+                }
             };
 
             user.PasswordHash = _passwordHasher.HashPassword(user, pass);
@@ -68,14 +89,17 @@ namespace BookReader.Core.Business
 
         public string GenerateToken(User user)
         {
+            if (user.Preferences == null)
+                throw new InvalidOperationException("User preferences are missing");
+
             var jwt = _config.GetSection("Jwt");
             var claims = new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Email, user.Email),
                 new Claim(ClaimTypes.Role, user.Role.Name),
-                new(GeneralConstants.SOURCE_LANG, "en"),
-                new(GeneralConstants.TARGET_LANG, "ua"),
+                new(GeneralConstants.SOURCE_LANG, user.Preferences.PrimaryLanguage),
+                new(GeneralConstants.TARGET_LANG, user.Preferences.LearningLanguage),
             };
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -91,16 +115,37 @@ namespace BookReader.Core.Business
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
 
-        public async Task<ServiceResult<string>> RegisterExternalAsync(string email, string userIdentifier, CancellationToken token)
+        public async Task<ServiceResult<string>> RegisterExternalAsync(
+            string email,
+            string userIdentifier,
+            string name,
+            string primaryLanguage,
+            string learningLanguage,
+            CancellationToken token)
         {
+            name = name.Trim();
+            if (!IsValidRegistrationProfile(
+                name,
+                primaryLanguage,
+                learningLanguage))
+            {
+                return ServiceResult<string>.Failure("Invalid registration profile");
+            }
+
             var user = await _userRepository.GetAsync(email, token);
             if (user == null)
             {
                 user = new User
                 {
                     Email = email,
+                    Name = name,
                     RoleId = 1,
-                    ExternalId = userIdentifier
+                    ExternalId = userIdentifier,
+                    Preferences = new UserPreferences
+                    {
+                        PrimaryLanguage = primaryLanguage,
+                        LearningLanguage = learningLanguage
+                    }
                 };
                 await _userRepository.AddAsync(user);
             }
@@ -122,6 +167,26 @@ namespace BookReader.Core.Business
 
             var jwt = GenerateToken(user);
             return ServiceResult<string>.Success(jwt);
+        }
+
+        private static bool IsValidRegistrationProfile(
+            string name,
+            string primaryLanguage,
+            string learningLanguage)
+        {
+            return !string.IsNullOrWhiteSpace(name)
+                && name.Length <= 100
+                && IsValidLanguageCode(primaryLanguage)
+                && IsValidLanguageCode(learningLanguage)
+                && primaryLanguage != learningLanguage;
+        }
+
+        private static bool IsValidLanguageCode(string language)
+        {
+            return !string.IsNullOrWhiteSpace(language)
+                && language.Length == 2
+                && language.All(char.IsAsciiLetter)
+                && language == language.ToLowerInvariant();
         }
     }
 }
