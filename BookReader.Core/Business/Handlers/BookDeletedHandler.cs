@@ -1,14 +1,14 @@
 using System.Text.Json;
-using BookReader.BookProcessor.Abstract;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Enums;
 using BookReader.Core.Extensions;
 using BookReader.Core.Models.DTO.Books;
 using BookReader.Core.Models.Entities;
+using Microsoft.Extensions.Logging;
 using Serilog.Context;
 
-namespace BookReader.BookProcessor.Services.Handlers
+namespace BookReader.Core.Business.Handlers
 {
     public class BookDeletedHandler : IOutboxMessageHandler
     {
@@ -55,7 +55,6 @@ namespace BookReader.BookProcessor.Services.Handlers
                             _logger.LogInformation("Message succesfully processed. Type: {EventType}, MessageId: {Id}", message.EventType, message.Id);
                             message.ProcessedAtUtc = DateTime.UtcNow;
                         }
-
                     }
                     catch (Exception e)
                     {

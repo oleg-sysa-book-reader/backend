@@ -1,3 +1,4 @@
+using BookReader.Core.Constants;
 using MassTransit;
 
 namespace BookReader.BookProcessor.Consumers
@@ -6,7 +7,7 @@ namespace BookReader.BookProcessor.Consumers
     {
         public UploadBookConsumerDefinition()
         {
-            EndpointName = "book-processing";
+            EndpointName = QueueNames.BOOK_PROCESSING;
         }
     }
 }

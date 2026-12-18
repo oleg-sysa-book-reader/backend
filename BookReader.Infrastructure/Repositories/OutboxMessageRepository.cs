@@ -21,6 +21,14 @@ namespace BookReader.Infrastructure.Repositories
             }
         }
 
+        public async Task<OutboxMessage> GetByCorrelationIdAsync(string value, CancellationToken token) {
+          var message = await _context.OutboxMessages.FirstOrDefaultAsync(m => m.CorrelationId == value, token);
+            if (message == null)
+                throw new Exception($"Can not find any messages with correlationId:{value}");
+
+            return message;
+        }
+            
         public async Task<IEnumerable<OutboxMessage>> GetMessagesForProcessingAsync(CancellationToken token, OutboxMessageType? type = null)
         {
             return await _context.OutboxMessages

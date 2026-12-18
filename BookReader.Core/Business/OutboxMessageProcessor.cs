@@ -1,7 +1,10 @@
-using BookReader.BookProcessor.Abstract;
 using BookReader.Core.Abstract.Repositories;
+using BookReader.Core.Abstract.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace BookReader.BookProcessor.Services
+namespace BookReader.Core.Business
 {
     public class OutboxMessageProcessor : BackgroundService
     {

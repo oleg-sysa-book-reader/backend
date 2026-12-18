@@ -3,6 +3,7 @@ using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Business;
+using BookReader.Core.Constants;
 using BookReader.Core.Enums;
 using BookReader.Core.Events;
 using BookReader.Core.Models.Entities;
@@ -56,13 +57,13 @@ namespace BookReader.BookProcessor.Services
 
                 book.Status = BookStatus.ProcessingStarted;
                 await _repository.SaveChangesAsync(token);
-                await _eventPublisher.PublishAsync("book-notifications", new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
+                await _eventPublisher.SendQueueAsync(QueueNames.BOOK_NOTIFICATIONS, new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
 
                 var bookNode = await parser.ParseFile(book.StoragePath);
                 book.ChaptersCount = bookNode.Children.Count;
                 book.Status = BookStatus.Parsed;
                 await _repository.SaveChangesAsync(token);
-                await _eventPublisher.PublishAsync("book-notifications", new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
+                await _eventPublisher.SendQueueAsync(QueueNames.BOOK_NOTIFICATIONS, new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
                 _logger.LogInformation("[BOOKPROCESSOR] BOOK PARSED. BookId: {BookId}", bookId);
                 var savingResult = await _storageService.SaveParsedBookToStorageAsync(userId, book.Id,
                         bookNode,
@@ -70,7 +71,7 @@ namespace BookReader.BookProcessor.Services
                 book.ParsedFilesPath = savingResult.Path;
                 book.Status = BookStatus.Ready;
                 await _repository.SaveChangesAsync(token);
-                await _eventPublisher.PublishAsync("book-notifications", new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
+                await _eventPublisher.SendQueueAsync(QueueNames.BOOK_NOTIFICATIONS, new BookNotificationEvent(userId, bookId, book.Status), correlationId, token);
                 _logger.LogInformation("[BOOKPROCESSOR] SAVED PARSED RESULT. BookId: {BookId}, STATUS:{Status}", bookId, savingResult.Status);
 
                 return true;
@@ -85,8 +86,8 @@ namespace BookReader.BookProcessor.Services
                 var errorMessage =
                     $"Failed to parse book with ID {bookId}. Error: {e.Message}";
 
-                await _eventPublisher.PublishAsync(
-                    "book-notifications",
+                await _eventPublisher.SendQueueAsync(
+                    "QueueNames.BOOK_NOTIFICATIONS",
                     new BookNotificationEvent(
                         userId,
                         bookId,

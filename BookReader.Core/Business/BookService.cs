@@ -5,6 +5,7 @@ using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Business;
+using BookReader.Core.Constants;
 using BookReader.Core.Enums;
 using BookReader.Core.Events;
 using BookReader.Core.Models;
@@ -74,7 +75,7 @@ namespace BookReader.Core.Services
                 else
                 {
                     _logger.LogInformation("[BOOKPROCESSOR.API] Saved book file. FileName: {FileName}", details.FileName);
-                    await _eventPublisher.PublishAsync("book-notifications",
+                    await _eventPublisher.SendQueueAsync(QueueNames.BOOK_NOTIFICATIONS,
                         new BookNotificationEvent(details.UserId,
                         0,
                         BookStatus.SavedToStorage),
@@ -95,11 +96,11 @@ namespace BookReader.Core.Services
                 };
                 await _bookRepository.AddAsync(newBook, token);
                 _logger.LogInformation("[BOOKPROCESSOR.API] Saved metadata to database. Book ID: {BookId}", newBook.Id);
-                await _eventPublisher.PublishAsync("book-processing",
+                await _eventPublisher.SendQueueAsync(QueueNames.BOOK_PROCESSING,
                     new BookProcessingEvent(details.UserId, newBook.Id),
                     CorrelationId,
                     token);
-                await _eventPublisher.PublishAsync("book-notifications",
+                await _eventPublisher.SendQueueAsync(QueueNames.BOOK_NOTIFICATIONS,
                     new BookNotificationEvent(details.UserId, newBook.Id, newBook.Status),
                     CorrelationId,
                     token);
@@ -111,7 +112,7 @@ namespace BookReader.Core.Services
                 await _storageService.DeleteBookFromStorage(details.FileName);
                 var message = $"Failed to upload book file. Exception: {e.Message}";
                 _logger.LogError(message);
-                await _eventPublisher.PublishAsync("book-notifications", new BookNotificationEvent(details.UserId,
+                await _eventPublisher.SendQueueAsync(QueueNames.BOOK_NOTIFICATIONS, new BookNotificationEvent(details.UserId,
                     0,
                     BookStatus.Failed,
                     e.Message),

@@ -5,9 +5,9 @@ using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Abstract.Services.AI;
 using BookReader.Core.Business;
+using BookReader.Core.Constants;
 using BookReader.Core.Enums;
 using BookReader.Core.Events;
-using BookReader.Core.Extensions;
 using BookReader.Core.Models;
 using BookReader.Core.Models.DTO.Translation;
 using BookReader.Core.Models.Entities;
@@ -18,6 +18,7 @@ namespace BookReader.AILearningProcessor.Services
     public class AiLearningService : BaseService<AiLearningService>, IAiLearningService
     {
         private readonly ILearningRepository _learningRepository;
+        private readonly IOutboxMessageRepository _outboxMessageRepository;
         private readonly IWordMeaningRepository _wordMeaningRepository;
         private readonly ITranslationRepository _translationRepository;
         private readonly IPromptProvider _promptProvider;
@@ -43,6 +44,7 @@ namespace BookReader.AILearningProcessor.Services
             IStorageService storageService,
             IExcelService excelService,
             IEventPublisher eventPublisher,
+            IOutboxMessageRepository outboxMessageRepository,
             ITranslationProviderConfiguration translationProviderConfiguration)
             : base(config, logger, httpContextAccessor)
         {
@@ -57,6 +59,7 @@ namespace BookReader.AILearningProcessor.Services
             _storageService = storageService;
             _excelService = excelService;
             _eventPublisher = eventPublisher;
+            _outboxMessageRepository = outboxMessageRepository;
         }
 
         public async Task<ServiceResult<bool>> ImportUserLearningWordsAsync(
@@ -66,7 +69,7 @@ namespace BookReader.AILearningProcessor.Services
             {
                 var words = await ReadWordsAsync(blobFileName, token);
                 if (words.Count == 0)
-                    return ServiceResult<bool>.Failure("Can not parse words for import");
+                    throw new Exception("Can not parse words for import");
 
                 var translations = await GetOrCreateTranslationsAsync(words, token);
 
@@ -102,8 +105,8 @@ namespace BookReader.AILearningProcessor.Services
                 await _learningRepository.AddWordsBatchAsync(learningWords, token, false);
                 await _learningRepository.SaveChangesAsync(token);
                 await _storageService.DeleteLearningWordsFilesFromStorage(userId, token);
-                await _eventPublisher.PublishAsync("excel-notifications",
-                    new ExcelImportNotificationEvent(userId, ExcelImportStatus.Success),
+                await MarkImportProcessedAsync(correlationId, token);
+                await _eventPublisher.PublishTopicAsync(new ExcelImportNotificationEvent(userId, LearningDataGenerationStatus.Success),
                     correlationId, token);
 
                 return ServiceResult<bool>.Success(true);
@@ -112,11 +115,22 @@ namespace BookReader.AILearningProcessor.Services
             {
                 var message = $"Failed to import words. Message: {e.Message}";
                 _logger.LogError(e, "Failed to import words for user {UserId}", userId);
-                await _eventPublisher.PublishAsync("excel-notifications",
-                    new ExcelImportNotificationEvent(userId, ExcelImportStatus.Error, message),
+                await MarkImportProcessedAsync(correlationId, token);
+                await _eventPublisher.PublishTopicAsync(new ExcelImportNotificationEvent(userId, LearningDataGenerationStatus.Error, message),
                     correlationId, token);
                 return ServiceResult<bool>.Failure(message);
             }
+        }
+
+        private async Task MarkImportProcessedAsync(
+            string? correlationId,
+            CancellationToken token)
+        {
+            var outboxMessage = await _outboxMessageRepository.GetByCorrelationIdAsync(
+                correlationId ?? string.Empty,
+                token);
+            outboxMessage.ProcessedAtUtc = DateTime.UtcNow;
+            await _outboxMessageRepository.SaveChangesAsync(token);
         }
 
         private async Task<List<string>> ReadWordsAsync(string blobFileName, CancellationToken token)
@@ -194,6 +208,7 @@ namespace BookReader.AILearningProcessor.Services
         public async Task<ServiceResult<bool>> BuildLearningData(int learningId,
             string sourceLang,
             string targetLang,
+            int userId,
             string? correlationId,
             CancellationToken token)
         {
@@ -224,12 +239,20 @@ namespace BookReader.AILearningProcessor.Services
                 }
                 translation.IsLearningDataAvailable = true;
                 await _wordMeaningRepository.AddBatchAsync(toAdd, token, false);
+                var outboxMessage = await _outboxMessageRepository.GetByCorrelationIdAsync(correlationId ?? string.Empty, token);
+                outboxMessage.ProcessedAtUtc = DateTime.UtcNow;
                 await _wordMeaningRepository.SaveChangesAsync(token);
+                await _eventPublisher.SendQueueAsync(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION,
+                    new LearningWordNotificationEvent(userId, LearningDataGenerationStatus.Success),
+                    correlationId, token);
                 return ServiceResult<bool>.Success(true);
             }
             catch (Exception e)
             {
                 _logger.LogError("Cannot translate input string. Error: {message}", e.Message);
+                await _eventPublisher.SendQueueAsync(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION,
+                   new LearningWordNotificationEvent(userId, LearningDataGenerationStatus.Error),
+                   correlationId, token);
                 return ServiceResult<bool>.Failure(e.Message);
             }
         }

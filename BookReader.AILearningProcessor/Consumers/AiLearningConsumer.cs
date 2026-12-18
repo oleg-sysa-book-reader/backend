@@ -25,6 +25,7 @@ namespace BookReader.AILearningProcessor.Consumers
                     context.Message.LearningId,
                     context.Message.SourceLang,
                     context.Message.TargetLang,
+                    context.Message.UserId,
                     correlationId,
                     context.CancellationToken);
             }

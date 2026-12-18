@@ -1,7 +1,7 @@
 using BookReader.Core.Enums;
 using BookReader.Core.Models.Entities;
 
-namespace BookReader.BookProcessor.Abstract
+namespace BookReader.Core.Abstract.Services
 {
     public interface IOutboxMessageHandler
     {

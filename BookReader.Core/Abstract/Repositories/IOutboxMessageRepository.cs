@@ -7,5 +7,6 @@ namespace BookReader.Core.Abstract.Repositories
     {
         Task AddAsync(OutboxMessage message, CancellationToken token, bool saveChanges = true);
         Task<IEnumerable<OutboxMessage>> GetMessagesForProcessingAsync(CancellationToken token, OutboxMessageType? type = null);
+        Task<OutboxMessage> GetByCorrelationIdAsync(string value, CancellationToken token);
     }
 }

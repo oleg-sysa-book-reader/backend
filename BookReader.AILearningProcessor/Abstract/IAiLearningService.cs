@@ -7,6 +7,7 @@ namespace BookReader.AILearningProcessor.Abstract
         Task<ServiceResult<bool>> BuildLearningData(int learningId,
             string sourceLang,
             string targetLang,
+            int userId,
             string? correlationId,
             CancellationToken token);
 

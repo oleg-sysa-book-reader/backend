@@ -1,6 +1,6 @@
 namespace BookReader.Core.Enums
 {
-    public enum ExcelImportStatus
+    public enum LearningDataGenerationStatus
     {
         Success = 1,
         Error = 2,

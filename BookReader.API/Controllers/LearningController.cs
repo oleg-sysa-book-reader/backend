@@ -44,6 +44,12 @@ namespace BookReader.API.Controllers
             var res = await _learningService.GetUserVocabulary(request.pageSize, request.pageNumber, token);
             return GenerateResponse(res);
         }
+        [HttpGet("GetLearningDataGenerationStatus")]
+        public async Task<IActionResult> GetLearningDataGenerationStatus(string correlationValue, CancellationToken token)
+        {
+            var res = await _learningService.GetLearningDataGenerationStatus(correlationValue, token);
+            return GenerateResponse(res);
+        }
 
         [HttpPost("import")]
         [Consumes("multipart/form-data")]

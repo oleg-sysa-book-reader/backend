@@ -1,3 +1,4 @@
+using BookReader.Core.Constants;
 using MassTransit;
 
 namespace BookReader.AILearningProcessor.Consumers
@@ -6,7 +7,7 @@ namespace BookReader.AILearningProcessor.Consumers
     {
         public AiLearningConsumerDefinition()
         {
-            EndpointName = "ai-learning-processing";
+            EndpointName = QueueNames.AI_LEARNING_PROCESSING;
         }
     }
 }

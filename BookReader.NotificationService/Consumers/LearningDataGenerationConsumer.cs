@@ -4,14 +4,14 @@ using MassTransit;
 
 namespace BookReader.NotificationService.Consumers
 {
-    public class ExcelNotificationConsumer : IConsumer<ExcelImportNotificationEvent>
+    public class LearningDataGenerationConsumer : IConsumer<LearningWordNotificationEvent>
     {
         private readonly INotificationManager _notificationManager;
-        public ExcelNotificationConsumer(INotificationManager notificationManager)
+        public LearningDataGenerationConsumer(INotificationManager notificationManager)
         {
             _notificationManager = notificationManager;
         }
-        public async Task Consume(ConsumeContext<ExcelImportNotificationEvent> context)
+        public async Task Consume(ConsumeContext<LearningWordNotificationEvent> context)
         {
             using (Serilog.Context.LogContext.PushProperty("CorrelationId", context.CorrelationId))
             {

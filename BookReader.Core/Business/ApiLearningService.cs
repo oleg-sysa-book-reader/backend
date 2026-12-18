@@ -1,8 +1,11 @@
+using System.Text.Json;
 using AutoMapper;
 using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Abstract.Services.Translations;
+using BookReader.Core.Constants;
+using BookReader.Core.Enums;
 using BookReader.Core.Events;
 using BookReader.Core.Extensions;
 using BookReader.Core.Models;
@@ -25,6 +28,7 @@ namespace BookReader.Core.Business
         private readonly IMapper _mapper;
         private readonly IStorageService _storageService;
         private readonly ITranslationProvider _translationProvider;
+        private readonly IOutboxMessageRepository _outboxMessageRepository;
 
         public ApiLearningService(ICacheService cacheService,
             ILearningRepository learningRepository,
@@ -36,6 +40,7 @@ namespace BookReader.Core.Business
             ITranslationRepository translationRepository,
             IStorageService storageService,
             ITranslationProvider translationProvider,
+            IOutboxMessageRepository outboxMessageRepository,
             IMapper mapper) : base(config, logger, httpContextAccessor)
         {
             _cacheService = cacheService;
@@ -46,6 +51,7 @@ namespace BookReader.Core.Business
             _translationRepository = translationRepository;
             _storageService = storageService;
             _translationProvider = translationProvider;
+            _outboxMessageRepository = outboxMessageRepository;
         }
 
         public async Task<ServiceResult<LearningWordsExportResultDTO>> ExportUserLearningWordsAsync(CancellationToken token)
@@ -81,7 +87,17 @@ namespace BookReader.Core.Business
                 token);
             if (savingResult.Success)
             {
-                await _eventPublisher.PublishAsync("import-learning-words", new AiImportWordsEvent(UserId, fileName),
+                var outboxMessage = new OutboxMessage()
+                {
+                    CreatedAtUtc = DateTime.UtcNow,
+                    Payload = JsonSerializer.Serialize(fileName),
+                    EventType = OutboxMessageType.AiImportWords,
+                    CorrelationId = CorrelationId
+                };
+
+                await _outboxMessageRepository.AddAsync(outboxMessage, token);
+
+                await _eventPublisher.SendQueueAsync(QueueNames.IMPORT_LEARNING_WORDS, new AiImportWordsEvent(UserId, fileName),
                         CorrelationId, token);
             }
            
@@ -100,8 +116,6 @@ namespace BookReader.Core.Business
 
             return ServiceResult<bool>.Success(true);
         }
-
-       
 
         public async Task<ServiceResult<bool>> LearnWordAsync(string word, CancellationToken token)
         {
@@ -122,11 +136,22 @@ namespace BookReader.Core.Business
             await _learningRepository.AddAsync(newLearningModel, token);
             if (!translation.IsLearningDataAvailable)
             {
-                await _eventPublisher.PublishAsync("ai-learning-processing",
-                    new AiLearningWordEvent(newLearningModel.Id, SourceLanguage, TargetLanguage),
+                var outboxMessage = new OutboxMessage()
+                {
+                    CreatedAtUtc = DateTime.UtcNow,
+                    Payload = JsonSerializer.Serialize(newLearningModel),
+                    EventType = OutboxMessageType.LearningWordGeneration,
+                    CorrelationId = CorrelationId,
+                };
+
+                await _outboxMessageRepository.AddAsync(outboxMessage, token, false);
+
+                await _eventPublisher.SendQueueAsync(QueueNames.AI_LEARNING_PROCESSING,
+                    new AiLearningWordEvent(newLearningModel.Id, UserId, SourceLanguage, TargetLanguage),
                     CorrelationId,
                     token);
             }
+            await _learningRepository.SaveChangesAsync(token);
             return ServiceResult<bool>.Success(true);
         }
 
@@ -243,6 +268,31 @@ namespace BookReader.Core.Business
                 await _translationRepository.AddAsync(newTranslationEntity);
             }
                 return await LearnWordAsync(word, token);
+        }
+
+        public async Task<ServiceResult<CheckLearningDataGenerationResultDTO>> GetLearningDataGenerationStatus(string correlationValue,
+            CancellationToken token)
+        {
+            try
+            {
+                var message = await _outboxMessageRepository.GetByCorrelationIdAsync(correlationValue, token);
+                var res = new CheckLearningDataGenerationResultDTO() {
+                    IsActive = !message.ProcessedAtUtc.HasValue
+                };
+
+                return ServiceResult<CheckLearningDataGenerationResultDTO>.Success(res);
+            }
+            catch (Exception e)
+            {
+                return ServiceResult<CheckLearningDataGenerationResultDTO>.Failure(e.Message);
+            }
+            
+        }
+
+        public async Task RemoveLearningDataInCacheAsync(int userId)
+        {
+            var cacheKey = CacheExtensions.BuildCacheLearningWordsKey(userId);
+            await _cacheService.RemoveAsync(cacheKey);
         }
     }
 }

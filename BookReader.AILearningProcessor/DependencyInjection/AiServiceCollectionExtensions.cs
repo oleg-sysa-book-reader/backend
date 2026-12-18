@@ -7,6 +7,7 @@ using BookReader.Core.Abstract.Services;
 using BookReader.Core.Abstract.Services.AI;
 using BookReader.Core.Abstract.Services.Translations;
 using BookReader.Core.Business;
+using BookReader.Core.Constants;
 using BookReader.Core.Models;
 using BookReader.Core.Models.ConfigurationOptions;
 using BookReader.Infrastructure.Persistence;
@@ -32,6 +33,7 @@ namespace BookReader.AILearningProcessor.DependencyInjection
 
             services.AddMemoryCache();
             services.AddScoped<IEventPublisher, MassTransitEventPublisher>();
+            services.AddScoped<IOutboxMessageRepository, OutboxMessageRepository>();
             services.AddScoped<ICacheService, MemoryCacheService>();
             services.AddScoped<IExcelService, ExcelService>();
             services.AddScoped<IStorageService, AzureStorageService>();
@@ -88,12 +90,12 @@ namespace BookReader.AILearningProcessor.DependencyInjection
                         {
                             cfg.Host(configuration["ServiceBus:ConnectionString"]);
 
-                            cfg.ReceiveEndpoint("ai-learning-processing", e =>
+                            cfg.ReceiveEndpoint(QueueNames.AI_LEARNING_PROCESSING, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<AiLearningConsumer>(context);
                             });
-                            cfg.ReceiveEndpoint("import-learning-words", e =>
+                            cfg.ReceiveEndpoint(QueueNames.IMPORT_LEARNING_WORDS, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<AiImportWordsConsumer>(context);
@@ -109,7 +111,7 @@ namespace BookReader.AILearningProcessor.DependencyInjection
                                 h.Username("guest");
                                 h.Password("guest");
                             });
-
+                           
                             cfg.ConfigureEndpoints(context);
                         });
                     }
