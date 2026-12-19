@@ -9,6 +9,7 @@ namespace BookReader.API.Controllers
         [HttpGet]
         public object Get()
         {
+
             return new
             {
                 status = "Healthy"
