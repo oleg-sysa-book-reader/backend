@@ -1,5 +1,5 @@
 using BookReader.API.Models.Requests;
-using BookReader.Core.Abstract.Services;
+using BookReader.Core.Abstract.Services.Translations;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookReader.API.Controllers
@@ -8,40 +8,47 @@ namespace BookReader.API.Controllers
     [ApiController]
     public class LearningController : BaseAPIController
     {
-        private readonly ILearningService _learningService;
-        public LearningController(ILearningService learningService)
+        private readonly IApiLearningService _learningService;
+        public LearningController(IApiLearningService learningService)
         {
             _learningService = learningService;
         }
 
         [HttpPost]
-        public async Task<IActionResult> AddToLearning([FromBody] string value, CancellationToken token)
+        public async Task<IActionResult> AddExistingToLearning([FromBody] string value, CancellationToken token)
         {
-            var res = await _learningService.LearnWord(UserId, value, token);
-            var code = res.IsSuccess ?
-                StatusCodes.Status200OK :
-                StatusCodes.Status400BadRequest;
-            return GenerateResponse(code, res);
+            var res = await _learningService.LearnWordAsync(value, token);
+            return GenerateResponse(res);
+        }
+
+        [HttpPost("AddNewToLearning")]
+        public async Task<IActionResult> AddNewToLearning([FromBody] string value, CancellationToken token)
+        {
+            var res = await _learningService.LearnNewWordAsync(value, token);
+            return GenerateResponse(res);
         }
 
         [HttpDelete("{learningWordId:int}")]
         public async Task<IActionResult> DeleteLearningWord(int learningWordId, CancellationToken token)
         {
-            var res = await _learningService.DeleteUserLearningWordAsync(UserId, learningWordId, token);
+            var res = await _learningService.DeleteUserLearningWordAsync(learningWordId, token);
             var code = res.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status404NotFound;
-            return GenerateResponse(code, res);
+            return GenerateResponse(res, code);
         }
 
         [HttpGet]
         public async Task<IActionResult> GetUserVocabulary([FromQuery] BasePaginationRequest request, CancellationToken token)
         {
-            var res = await _learningService.GetUserVocabulary(UserId, request.pageSize, request.pageNumber, token);
-            var code = res.IsSuccess ?
-                StatusCodes.Status200OK :
-                StatusCodes.Status400BadRequest;
-            return GenerateResponse(code, res);
+            var res = await _learningService.GetUserVocabulary(request.pageSize, request.pageNumber, token);
+            return GenerateResponse(res);
+        }
+        [HttpGet("GetLearningDataGenerationStatus")]
+        public async Task<IActionResult> GetLearningDataGenerationStatus(string correlationValue, CancellationToken token)
+        {
+            var res = await _learningService.GetLearningDataGenerationStatus(correlationValue, token);
+            return GenerateResponse(res);
         }
 
         [HttpPost("import")]
@@ -55,21 +62,32 @@ namespace BookReader.API.Controllers
                 return BadRequest("Only .xlsx files are supported.");
 
             await using var stream = file.OpenReadStream();
-            var res = await _learningService.ImportUserLearningWordsAsync(UserId, stream, token);
-            var code = res.IsSuccess ?
-                StatusCodes.Status200OK :
-                StatusCodes.Status400BadRequest;
-            return GenerateResponse(code, res);
+            var res = await _learningService.ImportUserLearningWordsAsync(stream, token);
+            return GenerateResponse(res);
         }
 
         [HttpGet("export")]
         public async Task<IActionResult> ExportWords(CancellationToken token)
         {
-            var res = await _learningService.ExportUserLearningWordsAsync(UserId, token);
+            var res = await _learningService.ExportUserLearningWordsAsync(token);
             return File(
                 res.Data!.result,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "learning-words.xlsx");
+        }
+
+        [HttpGet("learning-word")]
+        public async Task<IActionResult> GetLearningModel(int learningId, CancellationToken token)
+        {
+            var res = await _learningService.GetLearningModelAsync(learningId, token);
+            return GenerateResponse(res);
+        }
+
+        [HttpGet("learning-mode")]
+        public async Task<IActionResult> GetLatestLearningModel(CancellationToken token, int index)
+        {
+            var res = await _learningService.GetOrderedLearningModelAsync(token, index);
+            return GenerateResponse(res);
         }
     }
 }

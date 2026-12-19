@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Azure.Identity;
+using BookReader.API.Consumers;
 using BookReader.API.Middleware;
+using BookReader.Core.Constants;
 using BookReader.Infrastructure.DependencyInjection;
 using MassTransit;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -49,12 +51,18 @@ namespace BookReader.API
             {
                 builder.Services.AddMassTransit(x =>
                 {
+                    x.AddConsumer<APIImportLearningDataNotificationConsumer>();
                     if (builder.Configuration.GetValue<bool>("Messaging:ServiceBusEnabled"))
                     {
                         x.UsingAzureServiceBus((context, cfg) =>
                         {
                             cfg.Host(builder.Configuration["ServiceBus:ConnectionString"]);
+                            cfg.ReceiveEndpoint(QueueNames.API_IMPORT_LEARNING_DATA_NOTIFICATION, e =>
+                            {
+                                e.ConfigureConsumer<APIImportLearningDataNotificationConsumer>(context);
+                            });
                         });
+
                     }
                     else
                     {
@@ -64,6 +72,10 @@ namespace BookReader.API
                             {
                                 h.Username("guest");
                                 h.Password("guest");
+                            });
+                            cfg.ReceiveEndpoint(QueueNames.API_IMPORT_LEARNING_DATA_NOTIFICATION, e =>
+                            {
+                                e.ConfigureConsumer<APIImportLearningDataNotificationConsumer>(context);
                             });
                         });
                     }
@@ -81,7 +93,8 @@ namespace BookReader.API
                         "https://bookly.world")
                     .AllowCredentials()
                     .AllowAnyHeader()
-                    .AllowAnyMethod();
+                    .AllowAnyMethod()
+                    .WithExposedHeaders("X-Correlation-ID");
                 });
             });
             builder.Services

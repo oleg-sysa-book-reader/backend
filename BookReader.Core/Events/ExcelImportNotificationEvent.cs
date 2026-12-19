@@ -3,8 +3,8 @@ using BookReader.Core.Enums;
 
 namespace BookReader.Core.Events
 {
-    public record ExcelImportNotificationEvent(int UserId, ExcelImportStatus status, string? error = null) : IBusinessEvent
+    public record ExcelImportNotificationEvent(int UserId, LearningDataGenerationStatus status, string? error = null) : IBusinessEvent
     {
-        public EventTypes Type => EventTypes.ExcelImportNotificationEvent;
+        public EventTypes Type => EventTypes.AiImportWordsNotificationEvent;
     }
 }

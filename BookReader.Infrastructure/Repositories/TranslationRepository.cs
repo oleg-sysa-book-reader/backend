@@ -1,5 +1,5 @@
 using BookReader.Core.Abstract.Repositories;
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using BookReader.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +10,7 @@ namespace BookReader.Infrastructure.Repositories
         public TranslationRepository(AppDbContext context) : base(context)
         {
         }
+
         public async Task<int> AddTranslationAsync(Translation translation, CancellationToken token)
         {
             _context.Translations.Add(translation);
@@ -30,7 +31,7 @@ namespace BookReader.Infrastructure.Repositories
         }
 
         public async Task<ICollection<Translation>> GetAllAsNoTrackingAsync(CancellationToken token) =>
-            await _context.Translations.AsNoTracking().ToListAsync(token);
+            await _context.Translations.Include(t=> t.Meanings).AsNoTracking().ToListAsync(token);
 
         public Task<List<Translation>> GetAllTranslationsByValuesAsync(List<string> values, CancellationToken token)
         {

@@ -1,5 +1,5 @@
-using BookReader.Core.Entities;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.Entities;
 
 namespace BookReader.Core.Abstract.Repositories
 {
@@ -7,5 +7,6 @@ namespace BookReader.Core.Abstract.Repositories
     {
         Task AddAsync(OutboxMessage message, CancellationToken token, bool saveChanges = true);
         Task<IEnumerable<OutboxMessage>> GetMessagesForProcessingAsync(CancellationToken token, OutboxMessageType? type = null);
+        Task<OutboxMessage> GetByCorrelationIdAsync(string value, CancellationToken token);
     }
 }

@@ -8,5 +8,14 @@ namespace BookReader.API.Models.Requests
     string Email,
     [Required]
     [MinLength(8)]
-    string Password);
+    string Password,
+    [Required]
+    [MaxLength(100)]
+    string Name,
+    [Required]
+    [RegularExpression("^[a-z]{2}$")]
+    string PrimaryLanguage,
+    [Required]
+    [RegularExpression("^[a-z]{2}$")]
+    string LearningLanguage);
 }

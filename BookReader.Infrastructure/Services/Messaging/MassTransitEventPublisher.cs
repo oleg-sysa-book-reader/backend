@@ -2,34 +2,62 @@ using BookReader.Core.Abstract.Events;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 
-namespace BookReader.Infrastructure.Services.Messaging
+namespace BookReader.Infrastructure.Services.Messaging;
+
+public class MassTransitEventPublisher : IEventPublisher
 {
-    public class MassTransitEventPublisher : IEventPublisher
+    private readonly IPublishEndpoint _publishEndpoint;
+    private readonly ISendEndpointProvider _sendEndpointProvider;
+    private readonly ILogger<MassTransitEventPublisher> _logger;
+
+    public MassTransitEventPublisher(
+        ISendEndpointProvider sendEndpointProvider,
+        IPublishEndpoint publishEndpoint,
+        ILogger<MassTransitEventPublisher> logger)
     {
-        private readonly ISendEndpointProvider _sendEndpointProvider;
-        private readonly ILogger<MassTransitEventPublisher> _logger;
+        _sendEndpointProvider = sendEndpointProvider;
+        _publishEndpoint = publishEndpoint;
+        _logger = logger;
+    }
 
-        public MassTransitEventPublisher(ISendEndpointProvider sendEndpointProvider, ILogger<MassTransitEventPublisher> logger)
+    public async Task SendQueueAsync<TEvent>(
+        string queueName,
+        TEvent e,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        where TEvent : class, IBusinessEvent
+    {
+        _logger.LogInformation(
+            "Sending message to queue {QueueName}. CorrelationId: {CorrelationId}",
+            queueName,
+            correlationId);
+
+        var endpoint = await _sendEndpointProvider.GetSendEndpoint(
+            new Uri($"queue:{queueName}"));
+
+        await endpoint.Send(e, context =>
         {
-            _sendEndpointProvider = sendEndpointProvider;
-            _logger = logger;
-        }
+            if (!string.IsNullOrEmpty(correlationId))
+                context.CorrelationId = Guid.Parse(correlationId);
 
-        public async Task PublishAsync<TEvent>(string queueName, TEvent e, string? correlationId, CancellationToken cancellationToken)
-            where TEvent : IBusinessEvent
+        }, cancellationToken);
+    }
+
+    public async Task PublishTopicAsync<TEvent>(
+        TEvent e,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        where TEvent : class, IBusinessEvent
+    {
+        _logger.LogInformation(
+            "Publishing event. CorrelationId: {CorrelationId}",
+            correlationId);
+
+        await _publishEndpoint.Publish(e, context =>
         {
-            _logger.LogInformation("Publishing message. CorrelationId: {CorrelationId}", correlationId);
+            if (!string.IsNullOrEmpty(correlationId))
+                context.CorrelationId = Guid.Parse(correlationId);
 
-            var endpoint = await _sendEndpointProvider.GetSendEndpoint(
-                new Uri($"queue:{queueName}"));
-
-            await endpoint.Send(e, context =>
-            {
-                if (!string.IsNullOrEmpty(correlationId))
-                {
-                    context.CorrelationId = Guid.Parse(correlationId);
-                }
-            }, cancellationToken);
-        }
+        }, cancellationToken);
     }
 }

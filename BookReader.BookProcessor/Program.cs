@@ -2,14 +2,15 @@ using Azure.Identity;
 using BookReader.BookProcessor.Abstract;
 using BookReader.BookProcessor.Consumers;
 using BookReader.BookProcessor.Services;
-using BookReader.BookProcessor.Services.Handlers;
 using BookReader.Core.Abstract.Events;
 using BookReader.Core.Abstract.Repositories;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Business;
+using BookReader.Core.Business.Handlers;
 using BookReader.Core.Business.Parsers;
+using BookReader.Core.Constants;
+using BookReader.Core.Models.ConfigurationOptions;
 using BookReader.Infrastructure.Persistence;
-using BookReader.Infrastructure.Persistence.Configurations;
 using BookReader.Infrastructure.Repositories;
 using BookReader.Infrastructure.Services;
 using BookReader.Infrastructure.Services.Messaging;
@@ -71,7 +72,7 @@ namespace BookReader.BookProcessor
                         {
                             cfg.Host(builder.Configuration["ServiceBus:ConnectionString"]);
 
-                            cfg.ReceiveEndpoint("book-processing", e =>
+                            cfg.ReceiveEndpoint(QueueNames.BOOK_PROCESSING, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<UploadBookConsumer>(context);

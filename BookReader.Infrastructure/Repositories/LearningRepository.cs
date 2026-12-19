@@ -1,6 +1,5 @@
 using BookReader.Core.Abstract.Repositories;
-using BookReader.Core.DTOs.Models;
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using BookReader.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,11 +9,6 @@ namespace BookReader.Infrastructure.Repositories
     {
         public LearningRepository(AppDbContext context) : base(context)
         {
-        }
-        public async Task AddWordAsync(LearningWord learningWord, CancellationToken token)
-        {
-            _context.LearningWords.Add(learningWord);
-            await SaveChangesAsync(token);
         }
 
         public async Task AddWordsBatchAsync(IReadOnlyCollection<LearningWord> learningWords, CancellationToken token, bool enforceSaving = true)
@@ -41,24 +35,54 @@ namespace BookReader.Infrastructure.Repositories
             return true;
         }
 
+        public async Task<LearningWord> GetLearningModelByIdAsync(int userId, int id, CancellationToken token)
+        {
+            var entity = await _context
+                .Set<LearningWord>()
+                .Include(lw => lw.Translation)
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Examples)
+                .Include(lw => lw.Translation)
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Synonyms)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(lw => lw.Id == id && lw.UserId == userId, token);
+
+            if (entity == null)
+            {
+                throw new KeyNotFoundException(
+                    $"LearningWord with id {id} not found.");
+            }
+
+            return entity;
+        }
+
+        public async Task<int?> GetLatestLearningWordIdAsync(int userId, CancellationToken token)
+        {
+            return await _context.LearningWords
+                .Where(word => word.UserId == userId)
+                .OrderByDescending(word => word.Id)
+                .Select(word => (int?)word.Id)
+                .FirstOrDefaultAsync(token);
+        }
+
         public async Task<List<LearningWord>> GetLearningWords(int userId, CancellationToken token, int? translationId = null) =>
             await _context.LearningWords
                 .Where(lw => lw.UserId == userId && (translationId == null || translationId == lw.TranslationId))
                 .ToListAsync(token);
 
-        public Task<List<LearningWordModel>> GetLearningWordsWithValues(int userId, CancellationToken token, int? translationId = null)
+        public async Task<List<LearningWord>> GetLearningWordsWithValues(int userId, CancellationToken token, int? translationId = null)
         {
-            return _context.LearningWords
+            return await _context.Set<LearningWord>()
                 .Include(lw => lw.Translation)
-                .Where(lw => lw.UserId == userId && (translationId == null || translationId == lw.TranslationId))
-                .Select(lw => new LearningWordModel()
-                {
-                    SourceValue = lw.Translation.SourceWord,
-                    Id = lw.Id,
-                    TranslationId = lw.TranslationId,
-                    Translation = lw.Translation.TranslatedWord,
-                    UserId = lw.UserId,
-                }).ToListAsync();
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Examples)
+                .Include(lw => lw.Translation)
+                    .ThenInclude(translation => translation.Meanings)
+                        .ThenInclude(meaning => meaning.Synonyms)
+                .AsSplitQuery()
+                .Where(lw => lw.UserId == userId)
+                .ToListAsync(token);
         }
 
     }
