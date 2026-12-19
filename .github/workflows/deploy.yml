@@ -1,0 +1,56 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore BookReader.API.slnx
+      - run: dotnet build BookReader.API.slnx --no-restore -c Release
+      - run: dotnet test BookReader.Tests --no-build -c Release
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: BookReader.API/BookReader.API.csproj
+            app: bookreader-web-api
+          - project: BookReader.BookProcessor/BookReader.BookProcessor.csproj
+            app: bookprocessor-web-service
+          - project: BookReader.NotificationService/BookReader.NotificationService.csproj
+            app: booknotification-web-service
+          - project: BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj
+            app: ailearning-web-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet publish ${{ matrix.project }} -c Release -o ./publish
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ matrix.app }}
+          package: ./publish

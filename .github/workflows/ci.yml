@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore BookReader.API.slnx
+      - run: dotnet build BookReader.API.slnx --no-restore -c Release
+      - run: dotnet test BookReader.Tests --no-build -c Release
