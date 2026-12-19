@@ -17,8 +17,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore BookReader.API.slnx
-      - run: dotnet build BookReader.API.slnx --no-restore -c Release
-      - run: dotnet test BookReader.Tests --no-build -c Release
+      - run: dotnet build BookReader.API.slnx -c Release
+      - run: dotnet test BookReader.Tests -c Release
 
   deploy:
     needs: test
