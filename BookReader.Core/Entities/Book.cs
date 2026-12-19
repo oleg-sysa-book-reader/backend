@@ -1,7 +1,4 @@
-﻿using BookReader.Core.Enums;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using BookReader.Core.Enums;
 
 namespace BookReader.Core.Entities
 {
@@ -19,5 +16,6 @@ namespace BookReader.Core.Entities
         public required BookStatus Status { get; set; }
         public DateTime CreatedAtUtc { get; set; }
         public bool Deleted { get; set; }
+        public int Bookmark { get; set; }
     }
 }

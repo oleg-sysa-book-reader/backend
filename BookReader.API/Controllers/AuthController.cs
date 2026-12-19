@@ -1,12 +1,11 @@
-﻿using BookReader.API.Extensions;
+using System.Security.Claims;
+using BookReader.API.Extensions;
 using BookReader.API.Models.Requests;
-using BookReader.API.Models.Responses;
 using BookReader.Core.Abstract.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace BookReader.API.Controllers
 {
@@ -37,7 +36,7 @@ namespace BookReader.API.Controllers
                 tokenResult.Data = "success";
             }
 
-            var statusCode = tokenResult.IsSuccess ? 
+            var statusCode = tokenResult.IsSuccess ?
                 StatusCodes.Status201Created :
                 StatusCodes.Status409Conflict;
             return GenerateResponse(statusCode, tokenResult);
@@ -52,7 +51,7 @@ namespace BookReader.API.Controllers
                 Response.SetTokenCookie(_environment, tokenResult.Data!);
                 tokenResult.Data = "success";
             }
-            var statusCode = tokenResult.IsSuccess ? 
+            var statusCode = tokenResult.IsSuccess ?
                 StatusCodes.Status200OK :
                 StatusCodes.Status401Unauthorized;
             return GenerateResponse(statusCode, tokenResult);
