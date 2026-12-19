@@ -1,3 +1,4 @@
+using BookReader.Core.Constants;
 using MassTransit;
 
 namespace BookReader.NotificationService.Consumers
@@ -6,7 +7,7 @@ namespace BookReader.NotificationService.Consumers
     {
         public BookNotificationConsumerDefinition()
         {
-            EndpointName = "book-notifications";
+            EndpointName = QueueNames.BOOK_NOTIFICATIONS;
         }
     }
 }

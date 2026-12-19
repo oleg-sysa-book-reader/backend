@@ -1,4 +1,4 @@
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,6 +14,10 @@ namespace BookReader.Infrastructure.Persistence.Configurations
 
             builder.Property(x => x.Email)
                 .HasMaxLength(255)
+                .IsRequired();
+
+            builder.Property(x => x.Name)
+                .HasMaxLength(100)
                 .IsRequired();
 
             builder.HasIndex(x => x.Email)

@@ -1,12 +1,12 @@
 using System.Text.Json.Serialization;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.DTO.Books;
 
 namespace BookReader.Core.Abstract.Business
 {
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
-    [JsonDerivedType(typeof(TextNode), "text")]
-    [JsonDerivedType(typeof(CompositeNode), "composite")]
+    [JsonDerivedType(typeof(TextNodeDTO), "text")]
+    [JsonDerivedType(typeof(CompositeNodeDTO), "composite")]
     public interface ITextElement
     {
         TextNodeType NodeType { get; }

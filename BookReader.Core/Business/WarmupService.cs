@@ -28,8 +28,7 @@ namespace BookReader.Core.Business
             var translationDict = allTranslations
                 .ToDictionary(t =>
                 t.SourceWord.BuildCacheTranslationKey(t.SourceLang, t.TargetLang),
-                t => t.TranslatedWord);
-
+                t => t.Meanings.Select(m=> m.WordTranslation));
 
             await cacheService.SetBatchAsync(translationDict);
         }

@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.DTO.Books;
 using UglyToad.PdfPig;
 
 namespace BookReader.Core.Business.Parsers
@@ -16,16 +16,16 @@ namespace BookReader.Core.Business.Parsers
             _storageService = storageService;
         }
 
-        public async Task<CompositeNode> ParseFile(string path)
+        public async Task<CompositeNodeDTO> ParseFile(string path)
         {
-            var chapters = new List<CompositeNode>();
+            var chapters = new List<CompositeNodeDTO>();
 
             using var stream = await _storageService.GetBookAsync(path);
             using var document = PdfDocument.Open(stream);
             foreach (var (page, index) in document.GetPages()
                          .Select((page, index) => (page, index)))
             {
-                var chapter = new CompositeNode
+                var chapter = new CompositeNodeDTO
                 {
                     NodeType = TextNodeType.Chapter
                 };
@@ -47,7 +47,7 @@ namespace BookReader.Core.Business.Parsers
                 {
                     var paragraphText = paragraphs[i];
 
-                    var paragraph = new CompositeNode
+                    var paragraph = new CompositeNodeDTO
                     {
                         NodeType = TextNodeType.Paragraph
                     };
@@ -72,7 +72,7 @@ namespace BookReader.Core.Business.Parsers
                     {
                         var sentenceText = sentences[j];
 
-                        var sentence = new CompositeNode
+                        var sentence = new CompositeNodeDTO
                         {
                             NodeType = TextNodeType.Sentence,
                             //CharsCount = sentenceText.Length
@@ -91,7 +91,7 @@ namespace BookReader.Core.Business.Parsers
 
                         for (int k = 0; k < words.Length; k++)
                         {
-                            var word = new TextNode
+                            var word = new TextNodeDTO
                             {
                                 Value = words[k],
                                 NodeType = TextNodeType.Word
@@ -109,7 +109,7 @@ namespace BookReader.Core.Business.Parsers
                 //chapter.CharsCount =
                 //    chapter.Children.Sum(x => x.CharsCount);
             }
-            var bookNode = new CompositeNode()
+            var bookNode = new CompositeNodeDTO()
             {
                 NodeType = TextNodeType.Document,
                 // CharsCount = chapters.Sum(c => c.CharsCount),

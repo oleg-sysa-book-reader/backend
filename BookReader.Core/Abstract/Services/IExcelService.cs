@@ -1,9 +1,9 @@
-using BookReader.Core.DTOs.Models;
+using BookReader.Core.Models.DTO.Learning;
 
 namespace BookReader.Core.Abstract.Services;
 
 public interface IExcelService
 {
-    Stream ExportLearningWords(IReadOnlyCollection<LearningWordModel> words);
+    Stream ExportLearningWords(IReadOnlyCollection<LearningWordModelDTO> words);
     IReadOnlyCollection<string> ReadLearningWords(Stream stream);
 }

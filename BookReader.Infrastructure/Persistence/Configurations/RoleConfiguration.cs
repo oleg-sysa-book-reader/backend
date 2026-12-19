@@ -1,4 +1,4 @@
-using BookReader.Core.Entities;
+using BookReader.Core.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

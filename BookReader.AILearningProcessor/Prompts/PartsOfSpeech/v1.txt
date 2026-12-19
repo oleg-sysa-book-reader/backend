@@ -1,0 +1,14 @@
+
+Determine the part of speech of the given word based on its context sentence.
+
+Word: {{word}}
+Context: {{sentence}}
+
+Return exactly one value from this list:
+Noun, Pronoun, Verb, Adjective, Adverb, Preposition, Conjunction, Interjection, Unknown.
+
+Consider the word's grammatical role in the sentence, not just its possible meanings.
+
+If the word cannot be classified confidently from the context, return Unknown.
+
+Return only the enum value. Do not provide explanations or additional text.

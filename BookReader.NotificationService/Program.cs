@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using Azure.Identity;
+using BookReader.Core.Constants;
 using BookReader.NotificationService.Abstract;
 using BookReader.NotificationService.Consumers;
 using BookReader.NotificationService.Services;
@@ -92,22 +93,27 @@ namespace BookReader.NotificationService
                 builder.Services.AddMassTransit(x =>
                 {
                     x.AddConsumer<BookNotificationConsumer>();
-                    x.AddConsumer<ExcelNotificationConsumer>();
+                    x.AddConsumer<LearningDataGenerationConsumer>();
+                    x.AddConsumer<ImportLearningDataConsumer>();
 
                     if (builder.Configuration.GetValue<bool>("Messaging:ServiceBusEnabled"))
                     {
                         x.UsingAzureServiceBus((context, cfg) =>
                         {
                             cfg.Host(builder.Configuration["ServiceBus:ConnectionString"]);
-                            cfg.ReceiveEndpoint("book-notifications", e =>
+                            cfg.ReceiveEndpoint(QueueNames.BOOK_NOTIFICATIONS, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<BookNotificationConsumer>(context);
                             });
-                            cfg.ReceiveEndpoint("excel-notifications", e =>
+                            cfg.ReceiveEndpoint(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
-                                e.ConfigureConsumer<ExcelNotificationConsumer>(context);
+                                e.ConfigureConsumer<LearningDataGenerationConsumer>(context);
+                            });
+                            cfg.ReceiveEndpoint(QueueNames.IMPORT_LEARNING_DATA_NOTIFICATION, e =>
+                            {
+                                e.ConfigureConsumer<ImportLearningDataConsumer>(context);
                             });
                         });
                     }
@@ -121,15 +127,19 @@ namespace BookReader.NotificationService
                                 h.Password("guest");
                             });
 
-                            cfg.ReceiveEndpoint("book-notifications", e =>
+                            cfg.ReceiveEndpoint(QueueNames.BOOK_NOTIFICATIONS, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<BookNotificationConsumer>(context);
                             });
-                            cfg.ReceiveEndpoint("excel-notifications", e =>
+                            cfg.ReceiveEndpoint(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION, e =>
                             {
                                 e.ConfigureConsumeTopology = false;
-                                e.ConfigureConsumer<ExcelNotificationConsumer>(context);
+                                e.ConfigureConsumer<LearningDataGenerationConsumer>(context);
+                            });
+                            cfg.ReceiveEndpoint(QueueNames.IMPORT_LEARNING_DATA_NOTIFICATION, e =>
+                            {
+                                e.ConfigureConsumer<ImportLearningDataConsumer>(context);
                             });
                         });
                     }

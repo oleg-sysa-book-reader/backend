@@ -1,3 +1,4 @@
+using BookReader.BookProcessor.Abstract;
 using BookReader.Core.Abstract.Services;
 using BookReader.Core.Events;
 using MassTransit;

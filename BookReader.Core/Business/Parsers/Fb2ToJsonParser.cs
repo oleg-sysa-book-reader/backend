@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using BookReader.Core.Abstract.Services;
-using BookReader.Core.DTOs.Models;
 using BookReader.Core.Enums;
+using BookReader.Core.Models.DTO.Books;
 
 namespace BookReader.Core.Business.Parsers
 {
@@ -14,7 +14,7 @@ namespace BookReader.Core.Business.Parsers
         {
             _storageService = storageService;
         }
-        public async Task<CompositeNode> ParseFile(string path)
+        public async Task<CompositeNodeDTO> ParseFile(string path)
         {
             using var stream = await _storageService.GetBookAsync(path);
             var document = await XDocument.LoadAsync(
@@ -30,12 +30,12 @@ namespace BookReader.Core.Business.Parsers
                     "FB2 document does not contain body element.");
             }
             var sections = body.Elements(ns + "section").ToList();
-            var chapters = new List<CompositeNode>();
+            var chapters = new List<CompositeNodeDTO>();
             for (int i = 0; i < sections.Count; i++)
             {
                 var section = sections[i];
 
-                var chapter = new CompositeNode
+                var chapter = new CompositeNodeDTO
                 {
                     NodeType = TextNodeType.Chapter
                 };
@@ -54,7 +54,7 @@ namespace BookReader.Core.Business.Parsers
                 {
                     var paragraphElement = paragraphs[j];
 
-                    var paragraph = new CompositeNode
+                    var paragraph = new CompositeNodeDTO
                     {
                         NodeType = TextNodeType.Paragraph
                     };
@@ -82,7 +82,7 @@ namespace BookReader.Core.Business.Parsers
                     {
                         var sentenceText = sentences[k];
 
-                        var sentence = new CompositeNode
+                        var sentence = new CompositeNodeDTO
                         {
                             NodeType = TextNodeType.Sentence,
                             // CharsCount = sentenceText.Length
@@ -102,7 +102,7 @@ namespace BookReader.Core.Business.Parsers
                         {
                             var word = words[l];
 
-                            var wordNode = new TextNode
+                            var wordNode = new TextNodeDTO
                             {
                                 Value = word,
                                 NodeType = TextNodeType.Word
@@ -120,7 +120,7 @@ namespace BookReader.Core.Business.Parsers
                 //chapter.CharsCount =
                 //    chapter.Children.Sum(x => x.CharsCount);
             }
-            var bookNode = new CompositeNode()
+            var bookNode = new CompositeNodeDTO()
             {
                 NodeType = TextNodeType.Document,
                 //CharsCount = chapters.Sum(c => c.CharsCount),

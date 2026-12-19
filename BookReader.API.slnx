@@ -1,4 +1,7 @@
 <Solution>
+  <Project Path="BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj" Id="79dd3a45-3f00-4c56-9587-ab4d4824bb95">
+    <Build Solution="Debug|*" Project="false" />
+  </Project>
   <Project Path="BookReader.API/BookReader.API.csproj" />
   <Project Path="BookReader.BookProcessor/BookReader.BookProcessor.csproj" Id="8ab32b3b-96fd-4d15-9043-4bcec3c7c36e" />
   <Project Path="BookReader.Core/BookReader.Core.csproj" Id="f513de0e-4677-4a1a-bfef-f79cb46036de" />
