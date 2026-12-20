@@ -12,6 +12,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Serilog;
 
+
 namespace BookReader.API
 {
     public class Program
@@ -41,6 +42,11 @@ namespace BookReader.API
                     configuration.WriteTo.ApplicationInsights(
                         context.Configuration["ApplicationInsights:ConnectionString"],
                         TelemetryConverter.Traces);
+
+                    builder.Services.AddApplicationInsightsTelemetry(options =>
+                    {
+                        options.ConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+                    });
                 }
             });
 

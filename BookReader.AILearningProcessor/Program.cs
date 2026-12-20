@@ -33,6 +33,10 @@ namespace BookReader.AILearningProcessor
                     configuration.WriteTo.ApplicationInsights(
                         context.Configuration["ApplicationInsights:ConnectionString"],
                         TelemetryConverter.Traces);
+                    builder.Services.AddApplicationInsightsTelemetry(options =>
+                    {
+                        options.ConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+                    });
                 }
             });
             AiServiceCollectionExtensions.ResolveDependencies(builder.Services, builder.Configuration);
