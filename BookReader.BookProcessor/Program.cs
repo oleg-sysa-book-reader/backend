@@ -37,7 +37,10 @@ namespace BookReader.BookProcessor
             }
             builder.Host.UseSerilog((context, services, configuration) =>
             {
-                configuration.ReadFrom.Configuration(context.Configuration);
+                configuration
+                    .ReadFrom.Configuration(context.Configuration)
+                    .Enrich.WithProperty("Service", "BookReader.BookProcessor")
+                    .Enrich.FromLogContext();
 
                 if (!context.HostingEnvironment.IsDevelopment())
                 {

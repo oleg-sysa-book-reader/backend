@@ -31,7 +31,10 @@ namespace BookReader.NotificationService
             }
             builder.Host.UseSerilog((context, services, configuration) =>
             {
-                configuration.ReadFrom.Configuration(context.Configuration);
+                configuration
+                    .ReadFrom.Configuration(context.Configuration)
+                    .Enrich.WithProperty("Service", "BookReader.NotificationService")
+                    .Enrich.FromLogContext();
 
                 if (!context.HostingEnvironment.IsDevelopment())
                 {
