@@ -47,6 +47,10 @@ namespace BookReader.BookProcessor
                     configuration.WriteTo.ApplicationInsights(
                         context.Configuration["ApplicationInsights:ConnectionString"],
                         TelemetryConverter.Traces);
+                    builder.Services.AddApplicationInsightsTelemetry(options =>
+                    {
+                        options.ConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+                    });
                 }
             });
             var connectionString = builder.Configuration.GetConnectionString("DatabaseConnection");
