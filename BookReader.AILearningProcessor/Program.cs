@@ -23,7 +23,10 @@ namespace BookReader.AILearningProcessor
             }
             builder.Host.UseSerilog((context, services, configuration) =>
             {
-                configuration.ReadFrom.Configuration(context.Configuration);
+                configuration
+                    .ReadFrom.Configuration(context.Configuration)
+                    .Enrich.WithProperty("Service", "BookReader.AILearningProcessor")
+                    .Enrich.FromLogContext();
 
                 if (!context.HostingEnvironment.IsDevelopment())
                 {
