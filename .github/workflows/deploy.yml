@@ -1,69 +1,30 @@
-name: Deploy
-
-on:
-  push:
-    branches: [main]
-
-  workflow_dispatch:
-    inputs:
-      service:
-        description: 'Select service to deploy'
-        required: true
-        type: choice
-        default: all
-        options:
-          - all
-          - api
-          - book-processor
-          - notification
-          - ai-learning
-
-permissions:
-  id-token: write
-  contents: read
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - run: dotnet restore BookReader.API.slnx
-
-      - run: dotnet build BookReader.API.slnx -c Release
-
-      - run: dotnet test BookReader.Tests -c Release
-
-  deploy:
+deploy:
     needs: test
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - service: api
-            project: BookReader.API/BookReader.API.csproj
-            app: bookreader-web-api
-
-          - service: book-processor
-            project: BookReader.BookProcessor/BookReader.BookProcessor.csproj
-            app: bookprocessor-web-service
-
-          - service: notification
-            project: BookReader.NotificationService/BookReader.NotificationService.csproj
-            app: booknotification-web-service
-
-          - service: ai-learning
-            project: BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj
-            app: ailearning-web-service
-
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.service == 'all' || inputs.service == matrix.service }}
+        include: ${{ fromJSON(
+          inputs.service == 'all' && '[
+            {"service":"api","project":"BookReader.API/BookReader.API.csproj","app":"bookreader-web-api"},
+            {"service":"book-processor","project":"BookReader.BookProcessor/BookReader.BookProcessor.csproj","app":"bookprocessor-web-service"},
+            {"service":"notification","project":"BookReader.NotificationService/BookReader.NotificationService.csproj","app":"booknotification-web-service"},
+            {"service":"ai-learning","project":"BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj","app":"ailearning-web-service"}
+          ]' ||
+          inputs.service == 'api' && '[
+            {"service":"api","project":"BookReader.API/BookReader.API.csproj","app":"bookreader-web-api"}
+          ]' ||
+          inputs.service == 'book-processor' && '[
+            {"service":"book-processor","project":"BookReader.BookProcessor/BookReader.BookProcessor.csproj","app":"bookprocessor-web-service"}
+          ]' ||
+          inputs.service == 'notification' && '[
+            {"service":"notification","project":"BookReader.NotificationService/BookReader.NotificationService.csproj","app":"booknotification-web-service"}
+          ]' ||
+          '[
+            {"service":"ai-learning","project":"BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj","app":"ailearning-web-service"}
+          ]'
+        ) }}
 
     steps:
       - uses: actions/checkout@v4
