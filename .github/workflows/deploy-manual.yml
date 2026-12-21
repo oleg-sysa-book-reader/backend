@@ -1,0 +1,89 @@
+```yaml
+name: Manual Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Select service to deploy'
+        required: true
+        type: choice
+        options:
+          - api
+          - book-processor
+          - notification
+          - ai-learning
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore BookReader.API.slnx
+
+      - run: dotnet build BookReader.API.slnx -c Release
+
+      - run: dotnet test BookReader.Tests -c Release
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Select project and Azure App
+        id: config
+        shell: bash
+        run: |
+          case "${{ inputs.service }}" in
+            api)
+              echo "project=BookReader.API/BookReader.API.csproj" >> "$GITHUB_OUTPUT"
+              echo "app=bookreader-web-api" >> "$GITHUB_OUTPUT"
+              ;;
+            book-processor)
+              echo "project=BookReader.BookProcessor/BookReader.BookProcessor.csproj" >> "$GITHUB_OUTPUT"
+              echo "app=bookprocessor-web-service" >> "$GITHUB_OUTPUT"
+              ;;
+            notification)
+              echo "project=BookReader.NotificationService/BookReader.NotificationService.csproj" >> "$GITHUB_OUTPUT"
+              echo "app=booknotification-web-service" >> "$GITHUB_OUTPUT"
+              ;;
+            ai-learning)
+              echo "project=BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj" >> "$GITHUB_OUTPUT"
+              echo "app=ailearning-web-service" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unknown service"
+              exit 1
+              ;;
+          esac
+
+      - name: Publish
+        run: dotnet publish "${{ steps.config.outputs.project }}" -c Release -o ./publish
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ steps.config.outputs.app }}
+          package: ./publish
+```
