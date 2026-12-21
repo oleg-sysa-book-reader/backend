@@ -29,6 +29,11 @@ namespace BookReader.API
                 builder.Configuration.AddAzureKeyVault(
                     keyVaultUrl,
                     new DefaultAzureCredential());
+
+                builder.Services.AddApplicationInsightsTelemetry(options =>
+                {
+                    options.ConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+                });
             }
             builder.Host.UseSerilog((context, services, configuration) =>
             {
@@ -42,11 +47,6 @@ namespace BookReader.API
                     configuration.WriteTo.ApplicationInsights(
                         context.Configuration["ApplicationInsights:ConnectionString"],
                         TelemetryConverter.Traces);
-
-                    builder.Services.AddApplicationInsightsTelemetry(options =>
-                    {
-                        options.ConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
-                    });
                 }
             });
 
