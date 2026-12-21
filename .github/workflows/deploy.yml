@@ -1,69 +1,50 @@
-name: Deploy
-
-on:
-  push:
-    branches: [main]
-
-  workflow_dispatch:
-    inputs:
-      service:
-        description: 'Select service to deploy'
-        required: true
-        type: choice
-        default: all
-        options:
-          - all
-          - api
-          - book-processor
-          - notification
-          - ai-learning
-
-permissions:
-  id-token: write
-  contents: read
-
-jobs:
-  test:
+```yaml
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Set deployment matrix
+        id: set-matrix
+        shell: bash
+        run: |
+          case "${{ inputs.service || 'all' }}" in
+            api)
+              MATRIX='{"include":[{"project":"BookReader.API/BookReader.API.csproj","app":"bookreader-web-api"}]}'
+              ;;
+            book-processor)
+              MATRIX='{"include":[{"project":"BookReader.BookProcessor/BookReader.BookProcessor.csproj","app":"bookprocessor-web-service"}]}'
+              ;;
+            notification)
+              MATRIX='{"include":[{"project":"BookReader.NotificationService/BookReader.NotificationService.csproj","app":"booknotification-web-service"}]}'
+              ;;
+            ai-learning)
+              MATRIX='{"include":[{"project":"BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj","app":"ailearning-web-service"}]}'
+              ;;
+            all)
+              MATRIX='{"include":[
+                {"project":"BookReader.API/BookReader.API.csproj","app":"bookreader-web-api"},
+                {"project":"BookReader.BookProcessor/BookReader.BookProcessor.csproj","app":"bookprocessor-web-service"},
+                {"project":"BookReader.NotificationService/BookReader.NotificationService.csproj","app":"booknotification-web-service"},
+                {"project":"BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj","app":"ailearning-web-service"}
+              ]}'
+              ;;
+            *)
+              echo "Unknown service"
+              exit 1
+              ;;
+          esac
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - run: dotnet restore BookReader.API.slnx
-
-      - run: dotnet build BookReader.API.slnx -c Release
-
-      - run: dotnet test BookReader.Tests -c Release
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
   deploy:
-    needs: test
+    needs: [test, prepare]
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - service: api
-            project: BookReader.API/BookReader.API.csproj
-            app: bookreader-web-api
-
-          - service: book-processor
-            project: BookReader.BookProcessor/BookReader.BookProcessor.csproj
-            app: bookprocessor-web-service
-
-          - service: notification
-            project: BookReader.NotificationService/BookReader.NotificationService.csproj
-            app: booknotification-web-service
-
-          - service: ai-learning
-            project: BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj
-            app: ailearning-web-service
-
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.service == 'all' || inputs.service == matrix.service }}
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@v4
@@ -84,3 +65,4 @@ jobs:
         with:
           app-name: ${{ matrix.app }}
           package: ./publish
+```
