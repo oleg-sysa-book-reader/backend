@@ -1,4 +1,3 @@
-```yaml
 name: Manual Deploy
 
 on:
@@ -86,4 +85,3 @@ jobs:
         with:
           app-name: ${{ steps.config.outputs.app }}
           package: ./publish
-```
