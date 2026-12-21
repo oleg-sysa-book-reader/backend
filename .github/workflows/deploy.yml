@@ -4,6 +4,20 @@ on:
   push:
     branches: [main]
 
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Select service to deploy'
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - api
+          - book-processor
+          - notification
+          - ai-learning
+
 permissions:
   id-token: write
   contents: read
@@ -11,30 +25,46 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
       - run: dotnet restore BookReader.API.slnx
+
       - run: dotnet build BookReader.API.slnx -c Release
+
       - run: dotnet test BookReader.Tests -c Release
 
   deploy:
     needs: test
     runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
         include:
-          - project: BookReader.API/BookReader.API.csproj
+          - service: api
+            project: BookReader.API/BookReader.API.csproj
             app: bookreader-web-api
-          - project: BookReader.BookProcessor/BookReader.BookProcessor.csproj
+
+          - service: book-processor
+            project: BookReader.BookProcessor/BookReader.BookProcessor.csproj
             app: bookprocessor-web-service
-          - project: BookReader.NotificationService/BookReader.NotificationService.csproj
+
+          - service: notification
+            project: BookReader.NotificationService/BookReader.NotificationService.csproj
             app: booknotification-web-service
-          - project: BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj
+
+          - service: ai-learning
+            project: BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj
             app: ailearning-web-service
+
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.service == 'all' || inputs.service == matrix.service }}
+
     steps:
       - uses: actions/checkout@v4
 
