@@ -1,6 +1,50 @@
-```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Select service to deploy'
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - api
+          - book-processor
+          - notification
+          - ai-learning
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore BookReader.API.slnx
+
+      - name: Build
+        run: dotnet build BookReader.API.slnx -c Release
+
+      - name: Test
+        run: dotnet test BookReader.Tests -c Release
+
   prepare:
     runs-on: ubuntu-latest
+
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
 
@@ -53,16 +97,18 @@
         with:
           dotnet-version: 10.0.x
 
-      - run: dotnet publish ${{ matrix.project }} -c Release -o ./publish
+      - name: Publish
+        run: dotnet publish ${{ matrix.project }} -c Release -o ./publish
 
-      - uses: azure/login@v2
+      - name: Azure Login
+        uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - uses: azure/webapps-deploy@v3
+      - name: Deploy to Azure
+        uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ matrix.app }}
           package: ./publish
-```
