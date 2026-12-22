@@ -4,10 +4,10 @@ using MassTransit;
 
 namespace BookReader.API.Consumers
 {
-    public class APIImportLearningDataNotificationConsumer : IConsumer<ExcelImportNotificationEvent>
+    public class LearningDataNotificationConsumer : IConsumer<ExcelImportNotificationEvent>
     {
         private readonly IApiLearningService _apiLearningService;
-        public APIImportLearningDataNotificationConsumer(IApiLearningService apiLearningService)
+        public LearningDataNotificationConsumer(IApiLearningService apiLearningService)
         {
             _apiLearningService = apiLearningService;
         }

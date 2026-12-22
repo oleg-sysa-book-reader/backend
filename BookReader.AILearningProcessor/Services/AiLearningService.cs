@@ -242,7 +242,7 @@ namespace BookReader.AILearningProcessor.Services
                 var outboxMessage = await _outboxMessageRepository.GetByCorrelationIdAsync(correlationId ?? string.Empty, token);
                 outboxMessage.ProcessedAtUtc = DateTime.UtcNow;
                 await _wordMeaningRepository.SaveChangesAsync(token);
-                await _eventPublisher.SendQueueAsync(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION,
+                await _eventPublisher.PublishTopicAsync(
                     new LearningWordNotificationEvent(userId, LearningDataGenerationStatus.Success),
                     correlationId, token);
                 return ServiceResult<bool>.Success(true);
@@ -250,8 +250,7 @@ namespace BookReader.AILearningProcessor.Services
             catch (Exception e)
             {
                 _logger.LogError("Cannot translate input string. Error: {message}", e.Message);
-                await _eventPublisher.SendQueueAsync(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION,
-                   new LearningWordNotificationEvent(userId, LearningDataGenerationStatus.Error),
+                await _eventPublisher.PublishTopicAsync(new LearningWordNotificationEvent(userId, LearningDataGenerationStatus.Error),
                    correlationId, token);
                 return ServiceResult<bool>.Failure(e.Message);
             }

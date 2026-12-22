@@ -100,7 +100,7 @@ namespace BookReader.NotificationService
                 builder.Services.AddMassTransit(x =>
                 {
                     x.AddConsumer<BookNotificationConsumer>();
-                    x.AddConsumer<LearningDataGenerationConsumer>();
+                    x.AddConsumer<LearningWordConsumer>();
                     x.AddConsumer<ImportLearningDataConsumer>();
 
                     if (builder.Configuration.GetValue<bool>("Messaging:ServiceBusEnabled"))
@@ -113,10 +113,9 @@ namespace BookReader.NotificationService
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<BookNotificationConsumer>(context);
                             });
-                            cfg.ReceiveEndpoint(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION, e =>
+                            cfg.ReceiveEndpoint(QueueNames.LEARNING_WORD_NOTIFICATION, e =>
                             {
-                                e.ConfigureConsumeTopology = false;
-                                e.ConfigureConsumer<LearningDataGenerationConsumer>(context);
+                                e.ConfigureConsumer<LearningWordConsumer>(context);
                             });
                             cfg.ReceiveEndpoint(QueueNames.IMPORT_LEARNING_DATA_NOTIFICATION, e =>
                             {
@@ -139,10 +138,9 @@ namespace BookReader.NotificationService
                                 e.ConfigureConsumeTopology = false;
                                 e.ConfigureConsumer<BookNotificationConsumer>(context);
                             });
-                            cfg.ReceiveEndpoint(QueueNames.LEARNING_DATA_GENERATION_NOTIFICATION, e =>
+                            cfg.ReceiveEndpoint(QueueNames.LEARNING_WORD_NOTIFICATION, e =>
                             {
-                                e.ConfigureConsumeTopology = false;
-                                e.ConfigureConsumer<LearningDataGenerationConsumer>(context);
+                                e.ConfigureConsumer<LearningWordConsumer>(context);
                             });
                             cfg.ReceiveEndpoint(QueueNames.IMPORT_LEARNING_DATA_NOTIFICATION, e =>
                             {

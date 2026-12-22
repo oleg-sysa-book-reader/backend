@@ -58,7 +58,8 @@ namespace BookReader.API
             {
                 builder.Services.AddMassTransit(x =>
                 {
-                    x.AddConsumer<APIImportLearningDataNotificationConsumer>();
+                    x.AddConsumer<LearningDataNotificationConsumer, LearningDataNotificationConsumerDefinition>();
+                    x.AddConsumer<LearningWordNotificationConsumer, LearningWordNotificationConsumerDefinition>();
                     if (builder.Configuration.GetValue<bool>("Messaging:ServiceBusEnabled"))
                     {
                         x.UsingAzureServiceBus((context, cfg) =>
@@ -66,10 +67,13 @@ namespace BookReader.API
                             cfg.Host(builder.Configuration["ServiceBus:ConnectionString"]);
                             cfg.ReceiveEndpoint(QueueNames.API_IMPORT_LEARNING_DATA_NOTIFICATION, e =>
                             {
-                                e.ConfigureConsumer<APIImportLearningDataNotificationConsumer>(context);
+                                e.ConfigureConsumer<LearningDataNotificationConsumer>(context);
+                            });
+                            cfg.ReceiveEndpoint(QueueNames.API_LEARNING_WORD_NOTIFICATION, e =>
+                            {
+                                e.ConfigureConsumer<LearningWordNotificationConsumer>(context);
                             });
                         });
-
                     }
                     else
                     {
@@ -82,7 +86,11 @@ namespace BookReader.API
                             });
                             cfg.ReceiveEndpoint(QueueNames.API_IMPORT_LEARNING_DATA_NOTIFICATION, e =>
                             {
-                                e.ConfigureConsumer<APIImportLearningDataNotificationConsumer>(context);
+                                e.ConfigureConsumer<LearningDataNotificationConsumer>(context);
+                            });
+                            cfg.ReceiveEndpoint(QueueNames.API_LEARNING_WORD_NOTIFICATION, e =>
+                            {
+                                e.ConfigureConsumer<LearningWordNotificationConsumer>(context);
                             });
                         });
                     }

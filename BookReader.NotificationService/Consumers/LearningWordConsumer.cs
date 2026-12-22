@@ -4,10 +4,10 @@ using MassTransit;
 
 namespace BookReader.NotificationService.Consumers
 {
-    public class LearningDataGenerationConsumer : IConsumer<LearningWordNotificationEvent>
+    public class LearningWordConsumer : IConsumer<LearningWordNotificationEvent>
     {
         private readonly INotificationManager _notificationManager;
-        public LearningDataGenerationConsumer(INotificationManager notificationManager)
+        public LearningWordConsumer(INotificationManager notificationManager)
         {
             _notificationManager = notificationManager;
         }
