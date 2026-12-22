@@ -213,10 +213,13 @@ namespace BookReader.Core.Business
             }
             else
             {
-                if (element.NodeType == TextNodeType.Word && element is TextNodeDTO text)
+                if ((element.NodeType == TextNodeType.Word || element.NodeType == TextNodeType.Sign) && element is TextNodeDTO text)
                 {
                     htmlNode.TextContent = $"{text.Value ?? string.Empty}";
-                    parrent.Append(doc.CreateTextNode(" "));
+                    if (element.NodeType == TextNodeType.Word)
+                    {
+                        parrent.Append(doc.CreateTextNode(" "));
+                    }
                 }
 
                 parrent.Append(htmlNode);
@@ -238,6 +241,7 @@ namespace BookReader.Core.Business
             { TextNodeType.Image, (doc) => doc.CreateElement("img") },
             { TextNodeType.Sentence, (doc) => doc.CreateElement("span") },
             { TextNodeType.Word, (doc) => doc.CreateElement("span") },
+            { TextNodeType.Sign, (doc) => doc.CreateElement("span") },
         };
 
     }

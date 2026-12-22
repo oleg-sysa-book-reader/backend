@@ -91,9 +91,14 @@ namespace BookReader.Core.Business.Parsers
 
                         for (int k = 0; k < words.Length; k++)
                         {
+                            var wordText = words[k];
+                           
+                            var lastChar = wordText.Last();
+                            var hasEndSign = !char.IsWhiteSpace(lastChar) && char.IsPunctuation(lastChar);
+                            
                             var word = new TextNodeDTO
                             {
-                                Value = words[k],
+                                Value = hasEndSign ? wordText[..^1] : wordText,
                                 NodeType = TextNodeType.Word
                             };
 
@@ -102,6 +107,20 @@ namespace BookReader.Core.Business.Parsers
                                 k.ToString());
 
                             sentence.Children.Add(word);
+                            if (hasEndSign)
+                            {
+                                var lastSymbol = new TextNodeDTO
+                                {
+                                    Value = lastChar.ToString(),
+                                    NodeType = TextNodeType.Sign
+                                };
+
+                                lastSymbol.Attributes.Add(
+                                    "data-sign-id",
+                                    (++k).ToString());
+
+                                sentence.Children.Add(lastSymbol);
+                            }
                         }
                     }
                 }

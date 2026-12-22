@@ -7,6 +7,7 @@ namespace BookReader.Core.Enums
         Image = 3,
         Paragraph = 4,
         Chapter = 5,
-        Document = 6
+        Document = 6,
+        Sign = 7
     }
 }
