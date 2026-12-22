@@ -1,3 +1,4 @@
+
 name: Manual Deploy All
 
 on:
@@ -28,6 +29,22 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: BookReader.API/BookReader.API.csproj
+            app: bookreader-web-api
+
+          - project: BookReader.BookProcessor/BookReader.BookProcessor.csproj
+            app: bookprocessor-web-service
+
+          - project: BookReader.NotificationService/BookReader.NotificationService.csproj
+            app: booknotification-web-service
+
+          - project: BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj
+            app: ailearning-web-service
+
     steps:
       - uses: actions/checkout@v4
 
@@ -35,44 +52,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - run: dotnet publish ${{ matrix.project }} -c Release -o ./publish
+
       - uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Deploy API
-        run: |
-          dotnet publish BookReader.API/BookReader.API.csproj -c Release -o ./publish-api
-
       - uses: azure/webapps-deploy@v3
         with:
-          app-name: bookreader-web-api
-          package: ./publish-api
-
-      - name: Deploy Book Processor
-        run: |
-          dotnet publish BookReader.BookProcessor/BookReader.BookProcessor.csproj -c Release -o ./publish-book-processor
-
-      - uses: azure/webapps-deploy@v3
-        with:
-          app-name: bookprocessor-web-service
-          package: ./publish-book-processor
-
-      - name: Deploy Notification
-        run: |
-          dotnet publish BookReader.NotificationService/BookReader.NotificationService.csproj -c Release -o ./publish-notification
-
-      - uses: azure/webapps-deploy@v3
-        with:
-          app-name: booknotification-web-service
-          package: ./publish-notification
-
-      - name: Deploy AI Learning
-        run: |
-          dotnet publish BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj -c Release -o ./publish-ai-learning
-
-      - uses: azure/webapps-deploy@v3
-        with:
-          app-name: ailearning-web-service
-          package: ./publish-ai-learning
+          app-name: ${{ matrix.app }}
+          package: ./publish
