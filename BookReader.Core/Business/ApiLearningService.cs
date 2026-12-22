@@ -152,6 +152,9 @@ namespace BookReader.Core.Business
                     token);
             }
             await _learningRepository.SaveChangesAsync(token);
+            var updatedVocabulary = await _learningRepository.GetLearningWordsWithValues(UserId, token);
+            var cacheKey = CacheExtensions.BuildCacheLearningWordsKey(UserId);
+            await _cacheService.SetAsync(cacheKey, updatedVocabulary);
             return ServiceResult<bool>.Success(true);
         }
 
