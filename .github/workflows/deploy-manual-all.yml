@@ -1,0 +1,78 @@
+name: Manual Deploy All
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore BookReader.API.slnx
+
+      - run: dotnet build BookReader.API.slnx -c Release
+
+      - run: dotnet test BookReader.Tests -c Release
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy API
+        run: |
+          dotnet publish BookReader.API/BookReader.API.csproj -c Release -o ./publish-api
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: bookreader-web-api
+          package: ./publish-api
+
+      - name: Deploy Book Processor
+        run: |
+          dotnet publish BookReader.BookProcessor/BookReader.BookProcessor.csproj -c Release -o ./publish-book-processor
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: bookprocessor-web-service
+          package: ./publish-book-processor
+
+      - name: Deploy Notification
+        run: |
+          dotnet publish BookReader.NotificationService/BookReader.NotificationService.csproj -c Release -o ./publish-notification
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: booknotification-web-service
+          package: ./publish-notification
+
+      - name: Deploy AI Learning
+        run: |
+          dotnet publish BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj -c Release -o ./publish-ai-learning
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ailearning-web-service
+          package: ./publish-ai-learning
