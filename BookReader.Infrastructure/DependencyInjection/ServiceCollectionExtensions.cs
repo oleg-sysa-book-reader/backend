@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IExcelService, ExcelService>();
         services.AddScoped<ITranslationService, TranslationService>();
         services.AddScoped<ITranslationProvider, DeeplProvider>();
+        services.AddScoped<IUserService, UserService>();
 
         return services;
     }
