@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - all
           - api
           - book-processor
           - notification
@@ -34,9 +35,56 @@ jobs:
 
       - run: dotnet test BookReader.Tests -c Release
 
-  deploy:
-    needs: test
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.config.outputs.services }}
+
+    steps:
+      - name: Select services
+        id: config
+        shell: bash
+        run: |
+          case "${{ inputs.service }}" in
+            all)
+              services='[
+                {"project":"BookReader.API/BookReader.API.csproj","app":"bookreader-web-api"},
+                {"project":"BookReader.BookProcessor/BookReader.BookProcessor.csproj","app":"bookprocessor-web-service"},
+                {"project":"BookReader.NotificationService/BookReader.NotificationService.csproj","app":"booknotification-web-service"},
+                {"project":"BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj","app":"ailearning-web-service"}
+              ]'
+              ;;
+            api)
+              services='[{"project":"BookReader.API/BookReader.API.csproj","app":"bookreader-web-api"}]'
+              ;;
+            book-processor)
+              services='[{"project":"BookReader.BookProcessor/BookReader.BookProcessor.csproj","app":"bookprocessor-web-service"}]'
+              ;;
+            notification)
+              services='[{"project":"BookReader.NotificationService/BookReader.NotificationService.csproj","app":"booknotification-web-service"}]'
+              ;;
+            ai-learning)
+              services='[{"project":"BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj","app":"ailearning-web-service"}]'
+              ;;
+            *)
+              echo "Unknown service"
+              exit 1
+              ;;
+          esac
+
+          echo "services=$(echo "$services" | jq -c .)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs:
+      - test
+      - prepare
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.prepare.outputs.services) }}
 
     steps:
       - uses: actions/checkout@v4
@@ -45,35 +93,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Select project and Azure App
-        id: config
-        shell: bash
-        run: |
-          case "${{ inputs.service }}" in
-            api)
-              echo "project=BookReader.API/BookReader.API.csproj" >> "$GITHUB_OUTPUT"
-              echo "app=bookreader-web-api" >> "$GITHUB_OUTPUT"
-              ;;
-            book-processor)
-              echo "project=BookReader.BookProcessor/BookReader.BookProcessor.csproj" >> "$GITHUB_OUTPUT"
-              echo "app=bookprocessor-web-service" >> "$GITHUB_OUTPUT"
-              ;;
-            notification)
-              echo "project=BookReader.NotificationService/BookReader.NotificationService.csproj" >> "$GITHUB_OUTPUT"
-              echo "app=booknotification-web-service" >> "$GITHUB_OUTPUT"
-              ;;
-            ai-learning)
-              echo "project=BookReader.AILearningProcessor/BookReader.AILearningProcessor.csproj" >> "$GITHUB_OUTPUT"
-              echo "app=ailearning-web-service" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "Unknown service"
-              exit 1
-              ;;
-          esac
-
       - name: Publish
-        run: dotnet publish "${{ steps.config.outputs.project }}" -c Release -o ./publish
+        run: dotnet publish "${{ matrix.service.project }}" -c Release -o ./publish
 
       - uses: azure/login@v2
         with:
@@ -83,5 +104,5 @@ jobs:
 
       - uses: azure/webapps-deploy@v3
         with:
-          app-name: ${{ steps.config.outputs.app }}
+          app-name: ${{ matrix.service.app }}
           package: ./publish
