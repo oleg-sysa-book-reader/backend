@@ -59,7 +59,7 @@ public class BookServiceTests
     public async Task UploadAsync_WhenFileDetailsAreInvalid_ShouldReturnFailure()
     {
         using var stream = new MemoryStream();
-        var details = new UploadBookDetailsDTO("book.pdf", "TestTitle", "TestAuthor", 0, 0);
+        var details = new UploadBookDetailsDTO("book.pdf", 0, 0);
 
         var result = await _service.UploadAsync(stream, details, CancellationToken.None);
 
@@ -193,7 +193,7 @@ public class BookServiceTests
 
     private static UploadBookDetailsDTO CreateValidDetails()
     {
-        return new UploadBookDetailsDTO("book.pdf", "TestTitle", "TestAuthor", 100, 1);
+        return new UploadBookDetailsDTO("book.pdf", 100, 1);
     }
 
     private static Book CreateBook()
@@ -203,8 +203,6 @@ public class BookServiceTests
             Id = 10,
             UserId = 1,
             OriginalFileName = "book.pdf",
-            Title = "TestTitle",
-            Author = "TestAuthor",
             StoragePath = "stored/book.pdf",
             Status = BookStatus.CreatedMetadata
         };

@@ -28,5 +28,11 @@ namespace BookReader.Infrastructure.Repositories
                 .Include(x => x.Role)
                 .Include(x => x.Preferences)
                 .FirstOrDefaultAsync(u => u.ExternalId == id, token);
+
+        public async Task<User?> GetFullModelByIdAsync(int id, CancellationToken token)=>
+              await _context.Users
+                .Include(x => x.Role)
+                .Include(x => x.Preferences)
+                .FirstOrDefaultAsync(u => u.Id == id, token);
     }
 }
