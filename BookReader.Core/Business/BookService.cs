@@ -90,9 +90,7 @@ namespace BookReader.Core.Services
                     FileSize = details.FileSize,
                     Status = BookStatus.CreatedMetadata,
                     UserId = details.UserId,
-                    StoragePath = savingResult.Path,
-                    Title = details.Title,
-                    Author = details.Author
+                    StoragePath = savingResult.Path
                 };
                 await _bookRepository.AddAsync(newBook, token);
                 _logger.LogInformation("[BOOKPROCESSOR.API] Saved metadata to database. Book ID: {BookId}", newBook.Id);
