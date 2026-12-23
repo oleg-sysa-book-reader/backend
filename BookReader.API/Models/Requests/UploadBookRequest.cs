@@ -6,9 +6,5 @@ namespace BookReader.API.Models.Requests
     {
         [Required]
         public required IFormFile File { get; set; } = default!;
-        [Required]
-        public required string Title { get; set; }
-        [Required]
-        public required string Author { get; set; }
     }
 }
