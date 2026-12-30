@@ -226,13 +226,12 @@ namespace BookReader.Core.Business
             {
                 cached = await _learningRepository.GetLearningWordsWithValues(UserId, token);
                 if(!cached.IsNullOrEmpty())
-                    cached = cached.OrderBy(lw => lw.CreatedAt).ToList();
+                    cached = cached.OrderByDescending(lw => lw.CreatedAt).ToList();
                 await _cacheService.SetAsync(cachekey, cached);
             }
 
             if(cached.IsNullOrEmpty())
                 return ServiceResult<LearningModeResponseDTO>.Failure("There are no learning words.");
-
             var entity = cached.ElementAtOrDefault(index);
             if(entity == null)
                 throw new Exception($"Learning word at index {index} was not found in the cache.");
